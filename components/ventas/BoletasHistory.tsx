@@ -63,6 +63,16 @@ export function BoletasHistory({
                       Factura
                     </span>
                   )}
+                  {b.metodo_pago === "transferencia" && !anulada && (
+                    <span
+                      className={cn(
+                        "text-xs px-1.5 py-0.5 rounded font-medium",
+                        b.verificada_at ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
+                      )}
+                    >
+                      {b.verificada_at ? "Verificada" : "Por verificar"}
+                    </span>
+                  )}
                   {anulada && (
                     <span className="text-xs bg-red-100 px-1.5 py-0.5 rounded text-red-800 font-medium">
                       Anulada

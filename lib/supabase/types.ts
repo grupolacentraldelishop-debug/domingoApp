@@ -26,6 +26,7 @@ export type Database = {
           cliente_identificacion: string | null
           cliente_razon_social: string | null
           cliente_telefono: string | null
+          comprobante: string | null
           estado: string
           evento_id: string
           fecha: string
@@ -36,6 +37,8 @@ export type Database = {
           total_dominga: number
           total_marca: number
           total_pvp: number
+          verificada_at: string | null
+          verificada_por: string | null
         }
         Insert: {
           anulada_at?: string | null
@@ -47,6 +50,7 @@ export type Database = {
           cliente_identificacion?: string | null
           cliente_razon_social?: string | null
           cliente_telefono?: string | null
+          comprobante?: string | null
           estado?: string
           evento_id: string
           fecha?: string
@@ -57,6 +61,8 @@ export type Database = {
           total_dominga?: number
           total_marca?: number
           total_pvp?: number
+          verificada_at?: string | null
+          verificada_por?: string | null
         }
         Update: {
           anulada_at?: string | null
@@ -68,6 +74,7 @@ export type Database = {
           cliente_identificacion?: string | null
           cliente_razon_social?: string | null
           cliente_telefono?: string | null
+          comprobante?: string | null
           estado?: string | null
           evento_id?: string
           fecha?: string
@@ -78,6 +85,8 @@ export type Database = {
           total_dominga?: number
           total_marca?: number
           total_pvp?: number
+          verificada_at?: string | null
+          verificada_por?: string | null
         }
         Relationships: [
           {
@@ -99,6 +108,82 @@ export type Database = {
             columns: ["registrado_por"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boletas_verificada_por_fkey"
+            columns: ["verificada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cierres_caja: {
+        Row: {
+          cerrado_at: string
+          cerrado_por: string | null
+          diferencia: number
+          dia: string
+          efectivo_contado: number
+          efectivo_esperado: number
+          evento_id: string
+          fondo_inicial: number
+          id: string
+          nota: string | null
+          num_anuladas: number
+          num_boletas: number
+          ventas_efectivo: number
+          ventas_tarjeta: number
+          ventas_transferencia: number
+        }
+        Insert: {
+          cerrado_at?: string
+          cerrado_por?: string | null
+          diferencia: number
+          dia: string
+          efectivo_contado: number
+          efectivo_esperado: number
+          evento_id: string
+          fondo_inicial?: number
+          id?: string
+          nota?: string | null
+          num_anuladas: number
+          num_boletas: number
+          ventas_efectivo: number
+          ventas_tarjeta: number
+          ventas_transferencia: number
+        }
+        Update: {
+          cerrado_at?: string
+          cerrado_por?: string | null
+          diferencia?: number
+          dia?: string
+          efectivo_contado?: number
+          efectivo_esperado?: number
+          evento_id?: string
+          fondo_inicial?: number
+          id?: string
+          nota?: string | null
+          num_anuladas?: number
+          num_boletas?: number
+          ventas_efectivo?: number
+          ventas_tarjeta?: number
+          ventas_transferencia?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cierres_caja_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cierres_caja_evento_id_fkey"
+            columns: ["evento_id"]
+            isOneToOne: false
+            referencedRelation: "eventos"
             referencedColumns: ["id"]
           },
         ]
@@ -537,6 +622,21 @@ export type Database = {
           p_items: Json
           p_metodo_pago: string
           p_pide_factura: boolean
+          p_comprobante?: string | null
+        }
+        Returns: string
+      }
+      verificar_transferencia: {
+        Args: { p_boleta_id: string; p_verificada: boolean; p_comprobante?: string | null }
+        Returns: undefined
+      }
+      cerrar_caja: {
+        Args: {
+          p_evento_id: string
+          p_dia: string
+          p_fondo_inicial: number
+          p_efectivo_contado: number
+          p_nota?: string | null
         }
         Returns: string
       }

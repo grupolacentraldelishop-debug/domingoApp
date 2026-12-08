@@ -9,24 +9,27 @@ export type VentaBoleta = Pick<
 export type BoletaConDetalle = Tables<"boletas"> & {
   profile_nombre: string | null;
   anulada_por_nombre: string | null;
+  verificada_por_nombre: string | null;
   ventas: VentaBoleta[];
 };
 
 // boletas tiene dos relaciones con profiles, así que cada embed tiene que nombrar su FK
 export const BOLETA_SELECT =
-  "*, registrador:profiles!boletas_registrado_por_fkey(nombre), anulador:profiles!boletas_anulada_por_fkey(nombre), ventas(id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, margen_dominga, expositor_id)";
+  "*, registrador:profiles!boletas_registrado_por_fkey(nombre), anulador:profiles!boletas_anulada_por_fkey(nombre), verificador:profiles!boletas_verificada_por_fkey(nombre), ventas(id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, margen_dominga, expositor_id)";
 
 type BoletaRaw = Tables<"boletas"> & {
   registrador: { nombre: string } | null;
   anulador: { nombre: string } | null;
+  verificador: { nombre: string } | null;
   ventas: VentaBoleta[];
 };
 
 export function mapBoletas(rows: unknown[] | null): BoletaConDetalle[] {
-  return ((rows ?? []) as BoletaRaw[]).map(({ registrador, anulador, ...rest }) => ({
+  return ((rows ?? []) as BoletaRaw[]).map(({ registrador, anulador, verificador, ...rest }) => ({
     ...rest,
     profile_nombre: registrador?.nombre ?? null,
     anulada_por_nombre: anulador?.nombre ?? null,
+    verificada_por_nombre: verificador?.nombre ?? null,
   }));
 }
 

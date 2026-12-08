@@ -5,6 +5,7 @@ import { X, AlertTriangle, Ban } from "lucide-react";
 import { anularBoleta } from "@/app/actions/ventas";
 import { MOTIVOS_ANULACION, type BoletaConDetalle, type VentaBoleta } from "@/lib/boletas";
 import { formatMoney, formatDateTime, cn } from "@/lib/utils";
+import { TransferenciaVerificacion } from "./TransferenciaVerificacion";
 
 type Boleta = BoletaConDetalle;
 type Venta = VentaBoleta;
@@ -128,6 +129,16 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
               </div>
             )}
           </div>
+
+          {boleta.metodo_pago === "transferencia" && !anulada && (
+            <TransferenciaVerificacion
+              boletaId={boleta.id}
+              eventoId={eventoId}
+              comprobante={boleta.comprobante}
+              verificadaAt={boleta.verificada_at}
+              verificadaPorNombre={boleta.verificada_por_nombre}
+            />
+          )}
 
           {/* Datos de factura */}
           {boleta.pide_factura && (

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, ChevronRight } from "lucide-react";
+import { Ban, ChevronRight, ListFilter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { BoletaBuilder } from "@/components/ventas/BoletaBuilder";
 import { BoletasHistory } from "@/components/ventas/BoletasHistory";
@@ -50,14 +50,24 @@ export default async function VentasPage({ params }: { params: { id: string } })
       <div className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="text-lg">Boletas recientes</h2>
-          <Link
-            href={`/eventos/${params.id}/ventas/anuladas`}
-            className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline"
-          >
-            <Ban className="w-4 h-4" aria-hidden />
-            Ventas anuladas ({totalAnuladas})
-            <ChevronRight className="w-4 h-4" aria-hidden />
-          </Link>
+          <div className="flex flex-wrap gap-x-4">
+            <Link
+              href={`/eventos/${params.id}/ventas/historial`}
+              className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline"
+            >
+              <ListFilter className="w-4 h-4" aria-hidden />
+              Historial y filtros
+              <ChevronRight className="w-4 h-4" aria-hidden />
+            </Link>
+            <Link
+              href={`/eventos/${params.id}/ventas/anuladas`}
+              className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline"
+            >
+              <Ban className="w-4 h-4" aria-hidden />
+              Anuladas ({totalAnuladas})
+              <ChevronRight className="w-4 h-4" aria-hidden />
+            </Link>
+          </div>
         </div>
         <BoletasHistory boletas={boletas} expositorMap={expositorMap} eventoId={params.id} />
       </div>

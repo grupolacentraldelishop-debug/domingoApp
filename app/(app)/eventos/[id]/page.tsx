@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Calendar, MapPin, Tag, Package, ShoppingBag, BarChart3, ArrowRight } from "lucide-react";
+import { Calendar, MapPin, Tag, Package, ShoppingBag, BarChart3, ArrowRight, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 import { getPerfil } from "@/lib/perfil";
@@ -21,6 +21,7 @@ const MODULOS = [
   { href: "expositores", label: "Marcas", icon: Tag, desc: "Gestionar expositores", soloAdmin: true },
   { href: "inventario", label: "Inventario", icon: Package, desc: "Productos y stock", soloAdmin: true },
   { href: "ventas", label: "Ventas", icon: ShoppingBag, desc: "Registrar boletas", soloAdmin: false },
+  { href: "caja", label: "Caja", icon: Wallet, desc: "Cierre del día y transferencias", soloAdmin: false },
   { href: "reportes", label: "Reportes", icon: BarChart3, desc: "Liquidación por marca", soloAdmin: false },
 ] as const;
 
