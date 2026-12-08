@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { registrarError } from "@/lib/registro";
+import { mensajeAmigable } from "@/lib/errores";
 
 const cierreSchema = z.object({
   eventoId: z.string().uuid(),
@@ -31,7 +33,8 @@ export async function cerrarCaja(input: z.input<typeof cierreSchema>) {
     if (error.message.includes("Sin permisos")) {
       return { error: "Tu cuenta no tiene permiso para cerrar caja en este espacio." };
     }
-    return { error: "No se pudo guardar el cierre. Revisa tu conexión e intenta otra vez." };
+    await registrarError("cerrar caja", error, { eventoId, detalle: { dia } });
+    return { error: mensajeAmigable(error) };
   }
   revalidatePath(`/eventos/${eventoId}/caja`);
   return { success: true };

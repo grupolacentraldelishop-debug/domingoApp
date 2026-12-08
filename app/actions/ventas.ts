@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { registrarError } from "@/lib/registro";
+import { esErrorDeRed, mensajeAmigable } from "@/lib/errores";
 
 interface BoletaItem {
   producto_id: string;
@@ -20,10 +22,23 @@ export interface RegistrarBoletaArgs {
   clienteTelefono: string | null;
   items: BoletaItem[];
   comprobante?: string | null;
+  /** Id generado en el celular: si la venta se reintenta, no se duplica */
+  id?: string;
+  /** Hora real de la venta, para las que se guardaron sin conexión */
+  fecha?: string | null;
 }
 
-export async function registrarBoleta(args: RegistrarBoletaArgs) {
-  if (args.items.length === 0) return { error: "Agrega al menos un producto" };
+export type ResultadoBoleta =
+  | { success: true; boletaId: string }
+  | { error: string; reintentable: boolean };
+
+// Errores de conexión o del servidor que pueden resolverse solos al reintentar
+function esTransitorio(code: string | undefined, message: string) {
+  return esErrorDeRed(message) || /^(08|53|57)/.test(code ?? "") || /timeout|503|502|504/i.test(message);
+}
+
+export async function registrarBoleta(args: RegistrarBoletaArgs): Promise<ResultadoBoleta> {
+  if (args.items.length === 0) return { error: "Agrega al menos un producto", reintentable: false };
 
   const supabase = createClient();
 
@@ -39,10 +54,39 @@ export async function registrarBoleta(args: RegistrarBoletaArgs) {
     p_cliente_telefono: args.clienteTelefono,
     p_items: args.items as unknown as import("@/lib/supabase/types").Json,
     p_comprobante: args.comprobante?.slice(0, 60) ?? null,
+    p_id: args.id ?? null,
+    p_fecha: args.fecha ?? null,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    // Dos reintentos simultáneos con el mismo id: el segundo choca con la clave,
+    // pero la venta ya quedó registrada
+    if (error.code === "23505" && args.id) {
+      return { success: true, boletaId: args.id };
+    }
+    // Sin sesión (expiró en pleno evento) la venta no se pierde: queda por enviar
+    // hasta que la usuaria vuelva a iniciar sesión
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return {
+        error: "Tu sesión expiró. Vuelve a iniciar sesión; la venta sigue guardada en este celular.",
+        reintentable: true,
+      };
+    }
+    const reintentable = esTransitorio(error.code, error.message);
+    // El stock insuficiente es esperable; no hace falta guardarlo en el registro
+    if (!/Stock insuficiente/.test(error.message)) {
+      await registrarError("registrar venta", error, {
+        eventoId: args.eventoId,
+        detalle: { boletaId: args.id, items: args.items.length, sinConexion: Boolean(args.fecha) },
+      });
+    }
+    return { error: mensajeAmigable(error), reintentable };
+  }
   revalidatePath(`/eventos/${args.eventoId}/ventas`);
+  revalidatePath(`/eventos/${args.eventoId}/caja`);
   revalidatePath(`/eventos/${args.eventoId}`);
   return { success: true, boletaId: data as string };
 }
@@ -64,7 +108,8 @@ export async function anularBoleta(boletaId: string, eventoId: string, motivo: s
     if (error.message.includes("Sin permisos")) {
       return { error: "Tu cuenta no tiene permiso para anular boletas en este espacio." };
     }
-    return { error: "No se pudo anular la boleta. Revisa tu conexión e intenta otra vez." };
+    await registrarError("anular boleta", error, { eventoId, detalle: { boletaId } });
+    return { error: mensajeAmigable(error) };
   }
   revalidatePath(`/eventos/${eventoId}/ventas`);
   revalidatePath(`/eventos/${eventoId}/ventas/anuladas`);
@@ -90,7 +135,8 @@ export async function verificarTransferencia(
     if (error.message.includes("Sin permisos")) {
       return { error: "Tu cuenta no tiene permiso para verificar transferencias aquí." };
     }
-    return { error: "No se pudo guardar. Revisa tu conexión e intenta otra vez." };
+    await registrarError("verificar transferencia", error, { eventoId, detalle: { boletaId } });
+    return { error: mensajeAmigable(error) };
   }
   revalidatePath(`/eventos/${eventoId}/caja`);
   revalidatePath(`/eventos/${eventoId}/ventas`);

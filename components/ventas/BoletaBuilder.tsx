@@ -1,11 +1,16 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Search, X, Plus, Minus, CreditCard, Banknote, ArrowLeftRight, CheckCircle } from "lucide-react";
+import { Search, X, Plus, Minus, CreditCard, Banknote, ArrowLeftRight, CheckCircle, CloudOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Tables } from "@/lib/supabase/types";
 import { formatMoney, cn } from "@/lib/utils";
-import { registrarBoleta } from "@/app/actions/ventas";
+import { registrarBoleta, type RegistrarBoletaArgs } from "@/app/actions/ventas";
+import { conTimeout, encolarVenta, nuevoId } from "@/lib/cola-ventas";
+
+// Si el servidor no responde en este tiempo, la venta se guarda en el celular.
+// Reenviarla es seguro: lleva su propio id y la base no la duplica.
+const ESPERA_MS = 15_000;
 
 type ProductoConExpositor = Tables<"productos"> & { expositor_nombre: string };
 
@@ -47,6 +52,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successBoletaId, setSuccessBoletaId] = useState<string | null>(null);
+  const [guardadaSinConexion, setGuardadaSinConexion] = useState(false);
 
   // Realtime: sync vendidos when other devices sell
   useEffect(() => {
@@ -136,12 +142,53 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
   const totalPvp = cart.reduce((acc, i) => acc + i.pvp * i.cantidad, 0);
   const totalDominga = cart.reduce((acc, i) => acc + i.margenDominga * i.cantidad, 0);
 
+  function limpiarFormulario() {
+    // Descuento optimista del stock que se acaba de vender
+    setVendidos((prev) => {
+      const next = new Map(prev);
+      cart.forEach((item) => {
+        const current = next.get(item.productoId) ?? 0;
+        next.set(item.productoId, current + item.cantidad);
+      });
+      return next;
+    });
+    setCart([]);
+    setComprobante("");
+    setPideFactura(false);
+    setFacturaId("");
+    setFacturaRazon("");
+    setFacturaEmail("");
+    setFacturaDir("");
+    setFacturaTel("");
+  }
+
+  function guardarEnCelular(args: RegistrarBoletaArgs, id: string) {
+    const creadaAt = new Date().toISOString();
+    encolarVenta({
+      id,
+      eventoId,
+      args: { ...args, fecha: creadaAt },
+      resumen: {
+        items: cart.map((i) => ({ descripcion: i.descripcion, cantidad: i.cantidad, pvp: i.pvp })),
+        total: Math.round(totalPvp * 100) / 100,
+        metodo: metodoPago,
+      },
+      creadaAt,
+      intentos: 1,
+      estado: "pendiente",
+    });
+    limpiarFormulario();
+    setGuardadaSinConexion(true);
+    setSuccessBoletaId(id);
+  }
+
   async function handleSubmit() {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || submitting) return;
     setError(null);
     setSubmitting(true);
 
-    const result = await registrarBoleta({
+    const id = nuevoId();
+    const args: RegistrarBoletaArgs = {
       eventoId,
       metodoPago,
       cliente: pideFactura ? (facturaRazon || null) : null,
@@ -153,43 +200,66 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       clienteTelefono: pideFactura ? (facturaTel || null) : null,
       items: cart.map((i) => ({ producto_id: i.productoId, cantidad: i.cantidad })),
       comprobante: metodoPago === "transferencia" ? comprobante.trim() || null : null,
-    });
+      id,
+    };
 
-    setSubmitting(false);
-
-    if ("error" in result) {
-      setError(result.error ?? "Error al registrar la venta");
-      // Update vendidos from DB in case of stock conflict
-      if (result.error?.includes("Stock insuficiente")) {
-        setVendidos((prev) => {
-          const next = new Map(prev);
-          cart.forEach((item) => {
-            const p = initialProductos.find((x) => x.id === item.productoId);
-            if (p) next.set(p.id, p.vendidos);
-          });
-          return next;
-        });
+    try {
+      if (!navigator.onLine) {
+        guardarEnCelular(args, id);
+        return;
       }
-    } else {
-      setSuccessBoletaId(result.boletaId ?? null);
-      // Optimistically update vendidos
-      setVendidos((prev) => {
-        const next = new Map(prev);
-        cart.forEach((item) => {
-          const current = next.get(item.productoId) ?? 0;
-          next.set(item.productoId, current + item.cantidad);
-        });
-        return next;
-      });
-      setCart([]);
-      setComprobante("");
-      setPideFactura(false);
-      setFacturaId("");
-      setFacturaRazon("");
-      setFacturaEmail("");
-      setFacturaDir("");
-      setFacturaTel("");
+      const result = await conTimeout(registrarBoleta(args), ESPERA_MS);
+      if ("error" in result) {
+        if (result.reintentable) {
+          guardarEnCelular(args, id);
+          return;
+        }
+        setError(result.error);
+        if (/stock/i.test(result.error)) {
+          // Vuelve al stock que trajo la página; el realtime corrige si hubo cambios
+          setVendidos((prev) => {
+            const next = new Map(prev);
+            cart.forEach((item) => {
+              const p = initialProductos.find((x) => x.id === item.productoId);
+              if (p) next.set(p.id, p.vendidos);
+            });
+            return next;
+          });
+        }
+        return;
+      }
+      limpiarFormulario();
+      setGuardadaSinConexion(false);
+      setSuccessBoletaId(result.boletaId);
+    } catch {
+      // Sin respuesta (red caída, tiempo agotado o la app se actualizó): se
+      // guarda en el celular y el sincronizador la reenvía con el mismo id
+      guardarEnCelular(args, id);
+    } finally {
+      setSubmitting(false);
     }
+  }
+
+  if (successBoletaId && guardadaSinConexion) {
+    return (
+      <div className="card text-center py-10" role="status">
+        <CloudOff className="w-12 h-12 text-amber-700 mx-auto mb-3" aria-hidden />
+        <h2 className="text-xl mb-1">Venta guardada en este celular</h2>
+        <p className="text-sm text-ink-muted mb-1 max-w-sm mx-auto">
+          No hubo respuesta del servidor. Se enviará sola cuando vuelva la conexión; puedes seguir vendiendo.
+        </p>
+        <p className="text-sm text-ink-muted mb-4">Boleta #{successBoletaId.slice(-6).toUpperCase()}</p>
+        <button
+          className="btn-primary"
+          onClick={() => {
+            setSuccessBoletaId(null);
+            setGuardadaSinConexion(false);
+          }}
+        >
+          Nueva venta
+        </button>
+      </div>
+    );
   }
 
   if (successBoletaId) {
@@ -197,7 +267,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       <div className="card text-center py-10">
         <CheckCircle className="w-12 h-12 text-emerald-700 mx-auto mb-3" />
         <h2 className="text-xl mb-1">¡Venta registrada!</h2>
-        <p className="text-sm text-ink-muted mb-4">Boleta #{successBoletaId.slice(-8).toUpperCase()}</p>
+        <p className="text-sm text-ink-muted mb-4">Boleta #{successBoletaId.slice(-6).toUpperCase()}</p>
         <button className="btn-primary" onClick={() => setSuccessBoletaId(null)}>
           Nueva venta
         </button>

@@ -110,6 +110,10 @@ valor_a_transferir = max(0, balance_real)
 │   ├── calculos.ts          # Réplica TS de triggers financieros (solo para UI)
 │   ├── reporte-marca.ts     # Arma el reporte por marca: ventas agrupadas + inventario sobrante
 │   ├── reporte-marca-archivos.ts # Genera PDF (jspdf) y Excel (xlsx) del reporte; se importa dinámicamente
+│   ├── errores.ts           # mensajeAmigable(): traduce errores de Postgres/red a mensajes claros
+│   ├── registro.ts          # registrarError() y fallo(): guardan el detalle técnico en registro_errores (solo servidor)
+│   ├── cola-ventas.ts       # Ventas guardadas en el celular (localStorage) cuando no hay conexión
+│   ├── sincronizar-ventas.ts # Reenvía la cola con el mismo id de boleta (no duplica)
 │   ├── caja.ts              # Día en hora de Ecuador, resumen del día por método/vendedora y cuadre de caja
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
@@ -129,7 +133,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0006_equipo_espacios_auditoria.sql # Roles admin/vendedora/pendiente, Vitrina, registro de quién
 │   │   ├── 0007_perfiles_visibles_equipo.sql  # Admins y vendedoras ven los nombres del resto del equipo
 │   │   ├── 0008_caja_transferencias.sql       # Comprobante y verificación de transferencias, cierres_caja
-│   │   └── 0009_transferencias_pasadas_verificadas.sql # Marca como verificadas las transferencias anteriores a dic 2026
+│   │   ├── 0009_transferencias_pasadas_verificadas.sql # Marca como verificadas las transferencias anteriores a dic 2026
+│   │   └── 0010_errores_reintentos.sql        # registrar_boleta idempotente (p_id, p_fecha), boletas.sin_conexion, registro_errores
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -262,12 +267,13 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Caja (`/eventos/[id]/caja`): resumen por día, cierre de caja con fondo inicial y diferencia (RPC `cerrar_caja`, tabla `cierres_caja`), verificación de transferencias con n.º de comprobante (RPC `verificar_transferencia`)
 - Historial de ventas con filtros (día, método, vendedora, marca, estado, transferencias) y Excel por línea (`/eventos/[id]/ventas/historial`)
 - Excel de cierres, transferencias y datos de facturación
+- Ventas sin conexión: si el servidor no responde en 15 s o no hay internet, la venta se guarda en el celular y `SincronizadorVentas` (en el layout) la reenvía sola. Cada boleta lleva un id generado en el celular, así que reintentar no duplica. Las que el servidor rechaza (p. ej. sin stock) quedan "por revisar"
+- Mensajes de error claros (`lib/errores.ts`) y registro técnico para admins en `/equipo/registro`; las Server Actions usan `fallo()`/`registrarError()` en vez de devolver `error.message`
 - Historial y detalle de boletas
 - PWA instalable
 - Deploy en Vercel + Supabase cloud
 
 ### Pendiente / no implementado
-- **Retry offline**: si la conexión cae durante el evento, no hay cola de ventas pendientes. Se muestra error pero hay que reintentar manualmente.
 - **Import CSV de inventario en bulk**: actualmente el bulk import lee el archivo con IA; no hay import directo por CSV estructurado.
 - **Variables de entorno en Preview de Vercel**: solo están configuradas Production y Development. Preview requiere especificar un branch de git.
 

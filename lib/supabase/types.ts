@@ -34,6 +34,7 @@ export type Database = {
           metodo_pago: string
           pide_factura: boolean
           registrado_por: string | null
+          sin_conexion: boolean
           total_dominga: number
           total_marca: number
           total_pvp: number
@@ -58,6 +59,7 @@ export type Database = {
           metodo_pago: string
           pide_factura?: boolean
           registrado_por?: string | null
+          sin_conexion?: boolean
           total_dominga?: number
           total_marca?: number
           total_pvp?: number
@@ -82,6 +84,7 @@ export type Database = {
           metodo_pago?: string
           pide_factura?: boolean
           registrado_por?: string | null
+          sin_conexion?: boolean
           total_dominga?: number
           total_marca?: number
           total_pvp?: number
@@ -484,6 +487,54 @@ export type Database = {
         }
         Relationships: []
       }
+      registro_errores: {
+        Row: {
+          created_at: string
+          detalle: Json | null
+          evento_id: string | null
+          id: string
+          mensaje: string
+          origen: string
+          ruta: string | null
+          usuario_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detalle?: Json | null
+          evento_id?: string | null
+          id?: string
+          mensaje: string
+          origen: string
+          ruta?: string | null
+          usuario_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detalle?: Json | null
+          evento_id?: string | null
+          id?: string
+          mensaje?: string
+          origen?: string
+          ruta?: string | null
+          usuario_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registro_errores_evento_id_fkey"
+            columns: ["evento_id"]
+            isOneToOne: false
+            referencedRelation: "eventos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registro_errores_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ventas: {
         Row: {
           boleta_id: string
@@ -623,6 +674,8 @@ export type Database = {
           p_metodo_pago: string
           p_pide_factura: boolean
           p_comprobante?: string | null
+          p_id?: string | null
+          p_fecha?: string | null
         }
         Returns: string
       }

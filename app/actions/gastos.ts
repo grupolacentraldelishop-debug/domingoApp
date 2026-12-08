@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { fallo } from "@/lib/registro";
 import { z } from "zod";
 
 const GastoSchema = z.object({
@@ -19,14 +20,14 @@ function revalidate(eventoId: string) {
 export async function createGasto(eventoId: string, values: GastoFormValues) {
   const supabase = createClient();
   const parsed = GastoSchema.safeParse(values);
-  if (!parsed.success) return { error: "Datos inválidos" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del formulario." };
 
   const { error } = await supabase.from("gastos").insert({
     ...parsed.data,
     evento_id: eventoId,
   });
 
-  if (error) return { error: error.message };
+  if (error) return fallo("crear gasto", error, { eventoId });
   revalidate(eventoId);
   return { success: true };
 }
@@ -34,7 +35,7 @@ export async function createGasto(eventoId: string, values: GastoFormValues) {
 export async function deleteGasto(id: string, eventoId: string) {
   const supabase = createClient();
   const { error } = await supabase.from("gastos").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return fallo("borrar gasto", error, { eventoId });
   revalidate(eventoId);
   return { success: true };
 }

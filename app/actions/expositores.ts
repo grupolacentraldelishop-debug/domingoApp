@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { fallo } from "@/lib/registro";
 import { z } from "zod";
 
 const ExpositorSchema = z.object({
@@ -19,14 +20,14 @@ export type ExpositorFormValues = z.infer<typeof ExpositorSchema>;
 export async function createExpositor(eventoId: string, values: ExpositorFormValues) {
   const supabase = createClient();
   const parsed = ExpositorSchema.safeParse(values);
-  if (!parsed.success) return { error: "Datos inválidos" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del formulario." };
 
   const { error } = await supabase.from("expositores").insert({
     ...parsed.data,
     evento_id: eventoId,
   });
 
-  if (error) return { error: error.message };
+  if (error) return fallo("crear marca", error, { eventoId });
   revalidatePath(`/eventos/${eventoId}/expositores`);
   return { success: true };
 }
@@ -38,14 +39,14 @@ export async function updateExpositor(
 ) {
   const supabase = createClient();
   const parsed = ExpositorSchema.safeParse(values);
-  if (!parsed.success) return { error: "Datos inválidos" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del formulario." };
 
   const { error } = await supabase
     .from("expositores")
     .update(parsed.data)
     .eq("id", id);
 
-  if (error) return { error: error.message };
+  if (error) return fallo("editar marca", error, { eventoId });
   revalidatePath(`/eventos/${eventoId}/expositores`);
   return { success: true };
 }
@@ -65,7 +66,7 @@ export async function deleteExpositor(id: string, eventoId: string) {
   }
 
   const { error } = await supabase.from("expositores").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return fallo("borrar marca", error, { eventoId });
   revalidatePath(`/eventos/${eventoId}/expositores`);
   return { success: true };
 }
