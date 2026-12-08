@@ -192,7 +192,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
   if (successBoletaId) {
     return (
       <div className="card text-center py-10">
-        <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
+        <CheckCircle className="w-12 h-12 text-emerald-700 mx-auto mb-3" />
         <h2 className="text-xl mb-1">¡Venta registrada!</h2>
         <p className="text-sm text-ink-muted mb-4">Boleta #{successBoletaId.slice(-8).toUpperCase()}</p>
         <button className="btn-primary" onClick={() => setSuccessBoletaId(null)}>
@@ -207,17 +207,20 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       {/* Product search */}
       <div className="card">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle w-4 h-4" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle w-4 h-4" aria-hidden />
           <input
+            type="search"
+            aria-label="Buscar producto"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="input pl-9"
-            placeholder="Buscar producto por nombre o código…"
+            className="input pl-9 pr-11"
+            placeholder="Buscar por nombre o código"
           />
           {query && (
             <button
               onClick={() => setQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-subtle"
+              aria-label="Borrar búsqueda"
+              className="btn-icon absolute right-0 top-1/2 -translate-y-1/2"
             >
               <X size={16} />
             </button>
@@ -225,7 +228,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
         </div>
 
         {(query || filteredProductos.length > 0) && (
-          <div className="mt-3 space-y-1 max-h-60 overflow-y-auto">
+          <div className="mt-3 space-y-1 max-h-72 overflow-y-auto">
             {filteredProductos.length === 0 ? (
               <p className="text-sm text-ink-muted text-center py-3">
                 {query ? "Sin resultados" : "No hay productos disponibles"}
@@ -241,7 +244,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                     disabled={outOfStock}
                     onClick={() => addToCart(p)}
                     className={cn(
-                      "w-full flex items-center justify-between px-3 py-2 rounded text-left text-sm transition-colors",
+                      "w-full flex items-center justify-between min-h-touch px-3 py-2.5 rounded text-left text-sm transition-colors",
                       outOfStock
                         ? "opacity-40 cursor-not-allowed"
                         : "hover:bg-cream-100"
@@ -249,11 +252,11 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                   >
                     <div>
                       <p className="font-medium">{p.descripcion}</p>
-                      <p className="text-xs text-ink-subtle">{p.expositor_nombre}</p>
+                      <p className="text-xs text-ink-muted">{p.expositor_nombre}</p>
                     </div>
                     <div className="text-right shrink-0 ml-3">
                       <p className="font-semibold">{formatMoney(p.pvp)}</p>
-                      <p className={cn("text-xs", outOfStock ? "text-rose-500" : "text-ink-subtle")}>
+                      <p className={cn("text-xs", outOfStock ? "text-rose-700" : "text-ink-muted")}>
                         {outOfStock ? "Sin stock" : `${disp} disp.`}
                         {inCart ? ` · ${inCart.cantidad} en boleta` : ""}
                       </p>
@@ -269,37 +272,42 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       {/* Cart */}
       {cart.length > 0 && (
         <div className="card space-y-3">
-          <h3 className="font-semibold text-sm text-ink-muted uppercase tracking-wide">
+          <h3 className="font-sans font-semibold text-sm text-ink-muted uppercase tracking-wide">
             Boleta — {cart.length} {cart.length === 1 ? "ítem" : "ítems"}
           </h3>
 
           {cart.map((item) => (
-            <div key={item.productoId} className="flex items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{item.descripcion}</p>
-                <p className="text-xs text-ink-subtle">{item.expositorNombre}</p>
+            <div key={item.productoId} className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-3 border-b border-line last:border-0 last:pb-0">
+              <div className="basis-full min-w-0">
+                <p className="text-sm font-medium break-words">{item.descripcion}</p>
+                <p className="text-xs text-ink-muted">{item.expositorNombre}</p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => updateCartQty(item.productoId, -1)}
-                  className="btn-secondary h-7 w-7 px-0"
+                  aria-label={`Quitar una unidad de ${item.descripcion}`}
+                  className="btn-secondary min-w-touch px-0"
                 >
-                  <Minus size={13} />
+                  <Minus size={16} />
                 </button>
-                <span className="w-5 text-center text-sm font-semibold">{item.cantidad}</span>
+                <span className="w-6 text-center text-sm font-semibold" aria-live="polite">
+                  {item.cantidad}
+                </span>
                 <button
                   onClick={() => updateCartQty(item.productoId, 1)}
-                  className="btn-secondary h-7 w-7 px-0"
+                  aria-label={`Agregar una unidad de ${item.descripcion}`}
+                  className="btn-secondary min-w-touch px-0"
                 >
-                  <Plus size={13} />
+                  <Plus size={16} />
                 </button>
               </div>
-              <p className="w-16 text-right text-sm font-semibold shrink-0">
+              <p className="flex-1 text-right text-sm font-semibold tabular-nums">
                 {formatMoney(item.pvp * item.cantidad)}
               </p>
               <button
                 onClick={() => removeFromCart(item.productoId)}
-                className="text-ink-subtle hover:text-rose-500"
+                aria-label={`Sacar ${item.descripcion} de la boleta`}
+                className="btn-icon -mr-2 hover:text-rose-700"
               >
                 <X size={16} />
               </button>
@@ -310,7 +318,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
             <span>Total</span>
             <span>{formatMoney(totalPvp)}</span>
           </div>
-          <div className="flex justify-between text-xs text-ink-subtle">
+          <div className="flex justify-between text-xs text-ink-muted">
             <span>Comisión Dominga</span>
             <span>{formatMoney(totalDominga)}</span>
           </div>
@@ -321,18 +329,19 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       {cart.length > 0 && (
         <div className="card space-y-4">
           <div>
-            <p className="label mb-2">Método de pago</p>
-            <div className="flex gap-2">
+            <p className="label mb-2" id="metodo-pago-label">Método de pago</p>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="metodo-pago-label">
               {METODOS_PAGO.map(({ value, label, icon: Icon }) => (
                 <button
                   key={value}
                   onClick={() => setMetodoPago(value)}
+                  aria-pressed={metodoPago === value}
                   className={cn(
-                    "flex-1 btn text-sm",
+                    "flex-col sm:flex-row gap-1 px-1 py-2 text-sm",
                     metodoPago === value ? "btn-primary" : "btn-secondary"
                   )}
                 >
-                  <Icon size={15} />
+                  <Icon size={16} aria-hidden />
                   {label}
                 </button>
               ))}
@@ -340,12 +349,12 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
           </div>
 
           <div>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex items-center gap-3 min-h-touch cursor-pointer">
               <input
                 type="checkbox"
                 checked={pideFactura}
                 onChange={(e) => setPideFactura(e.target.checked)}
-                className="h-4 w-4 rounded border-line accent-rose-600"
+                className="h-5 w-5 rounded border-line-strong accent-rose-700"
               />
               <span className="text-sm">El cliente pide datos para factura</span>
             </label>
@@ -353,10 +362,12 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
 
           {pideFactura && (
             <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="label">RUC / Cédula</label>
+                  <label className="label" htmlFor="f-facturaId">RUC / Cédula</label>
                   <input
+                    id="f-facturaId"
+                    inputMode="numeric"
                     value={facturaId}
                     onChange={(e) => setFacturaId(e.target.value)}
                     className="input mt-1"
@@ -364,8 +375,9 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                   />
                 </div>
                 <div>
-                  <label className="label">Razón social</label>
+                  <label className="label" htmlFor="f-facturaRazon">Razón social</label>
                   <input
+                    id="f-facturaRazon"
                     value={facturaRazon}
                     onChange={(e) => setFacturaRazon(e.target.value)}
                     className="input mt-1"
@@ -373,10 +385,11 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Email</label>
+                  <label className="label" htmlFor="f-facturaEmail">Email</label>
                   <input
+                    id="f-facturaEmail"
                     type="email"
                     value={facturaEmail}
                     onChange={(e) => setFacturaEmail(e.target.value)}
@@ -385,8 +398,10 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                   />
                 </div>
                 <div>
-                  <label className="label">Teléfono</label>
+                  <label className="label" htmlFor="f-facturaTel">Teléfono</label>
                   <input
+                    id="f-facturaTel"
+                    type="tel"
                     value={facturaTel}
                     onChange={(e) => setFacturaTel(e.target.value)}
                     className="input mt-1"
@@ -395,8 +410,9 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                 </div>
               </div>
               <div>
-                <label className="label">Dirección</label>
+                <label className="label" htmlFor="f-facturaDir">Dirección</label>
                 <input
+                  id="f-facturaDir"
                   value={facturaDir}
                   onChange={(e) => setFacturaDir(e.target.value)}
                   className="input mt-1"
@@ -407,13 +423,13 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
           )}
 
           {error && (
-            <p className="text-sm text-rose-600 bg-rose-50 px-3 py-2 rounded">{error}</p>
+            <p className="alert-error" role="alert">{error}</p>
           )}
 
           <button
             onClick={handleSubmit}
             disabled={submitting || cart.length === 0}
-            className="btn-primary w-full h-12 text-base"
+            className="btn-primary w-full min-h-[52px] text-base"
           >
             {submitting ? "Registrando…" : `Confirmar venta · ${formatMoney(totalPvp)}`}
           </button>

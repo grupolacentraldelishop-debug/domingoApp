@@ -32,19 +32,20 @@ export function VentasMarcaModal({ reporte, onClose }: Props) {
       onClick={handleBackdrop}
       // Escape cierra el <dialog> nativo; se sincroniza el estado del padre
       onClose={onClose}
-      className="backdrop:bg-black/40 backdrop:backdrop-blur-sm bg-transparent p-0 max-w-3xl w-[calc(100%-2rem)] mx-auto rounded-2xl shadow-xl"
+      aria-labelledby="ventas-marca-titulo"
+      className="modal max-w-3xl"
     >
-      <div className="bg-white rounded-2xl overflow-hidden">
+      <div className="flex flex-col min-h-0 flex-1 overflow-hidden rounded-2xl">
         <div className="flex items-start justify-between gap-2 px-5 py-4 border-b border-line">
           <div>
-            <h3 className="font-semibold text-base">Ventas · {reporte.marca}</h3>
+            <h2 id="ventas-marca-titulo" className="font-sans font-semibold text-base">Ventas · {reporte.marca}</h2>
             <p className="text-xs text-ink-muted mt-0.5">
               {totalVentas.cantidad} {totalVentas.cantidad === 1 ? "pieza vendida" : "piezas vendidas"} ·{" "}
               {tieneIva ? "Con IVA 15% (incluido en el PVP)" : "Sin IVA"}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-cream-100 text-ink-muted">
-            <X className="w-4 h-4" />
+          <button onClick={onClose} aria-label="Cerrar" className="btn-icon -mr-2 shrink-0">
+            <X className="w-5 h-5" />
           </button>
         </div>
 

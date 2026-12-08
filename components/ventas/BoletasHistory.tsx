@@ -34,7 +34,7 @@ export function BoletasHistory({ boletas, expositorMap, eventoId }: Props) {
   if (boletas.length === 0) {
     return (
       <div className="text-center py-8 text-ink-muted">
-        <Receipt className="w-8 h-8 mx-auto mb-2 opacity-40" />
+        <Receipt className="w-8 h-8 mx-auto mb-2 text-ink-subtle" aria-hidden />
         <p className="text-sm">Aún no hay ventas registradas.</p>
       </div>
     );
@@ -51,11 +51,11 @@ export function BoletasHistory({ boletas, expositorMap, eventoId }: Props) {
               onClick={() => setSelected(b)}
               className={cn(
                 "card text-sm flex items-center justify-between gap-3 w-full text-left transition-colors hover:bg-cream-50",
-                anulada && "opacity-50"
+                anulada && "bg-cream-50"
               )}
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className={cn("font-medium", anulada && "line-through text-ink-muted")}>
                     #{b.id.slice(-6).toUpperCase()}
                   </span>
@@ -68,7 +68,7 @@ export function BoletasHistory({ boletas, expositorMap, eventoId }: Props) {
                     </span>
                   )}
                   {anulada && (
-                    <span className="text-xs bg-red-100 px-1.5 py-0.5 rounded text-red-600">
+                    <span className="text-xs bg-red-100 px-1.5 py-0.5 rounded text-red-800 font-medium">
                       Anulada
                     </span>
                   )}

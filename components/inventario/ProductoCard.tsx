@@ -1,22 +1,26 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { Trash2, ChevronDown, ChevronUp, FileText } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { formatMoney, cn } from "@/lib/utils";
 import { updateProductoField, deleteProducto } from "@/app/actions/productos";
+import { ProductoDetalleModal } from "./ProductoDetalleModal";
 
 type Producto = Tables<"productos">;
+type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva">;
 
 interface Props {
   producto: Producto;
   eventoId: string;
+  expositor: Expositor | null;
 }
 
 type EditableField = "descripcion" | "codigo" | "pvp" | "cantidad";
 
-export function ProductoCard({ producto, eventoId }: Props) {
+export function ProductoCard({ producto, eventoId, expositor }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [fichaAbierta, setFichaAbierta] = useState(false);
   const [saving, setSaving] = useState<EditableField | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -54,17 +58,28 @@ export function ProductoCard({ producto, eventoId }: Props) {
             placeholder="Descripción"
           />
           {producto.codigo && (
-            <p className="text-xs text-ink-subtle mt-0.5">{producto.codigo}</p>
+            <p className="text-xs text-ink-muted mt-0.5">{producto.codigo}</p>
           )}
         </div>
-        <button
-          onClick={handleDelete}
-          disabled={deleting}
-          className="btn h-7 w-7 px-0 bg-white border-hairline text-rose-500 hover:bg-rose-50 shrink-0"
-          title="Eliminar"
-        >
-          <Trash2 size={13} />
-        </button>
+        <div className="flex -mr-2 -mt-2 shrink-0">
+          <button
+            onClick={() => setFichaAbierta(true)}
+            className="btn-icon"
+            aria-label={`Ver ficha de ${producto.descripcion}`}
+            title="Ver ficha"
+          >
+            <FileText size={18} />
+          </button>
+          <button
+            onClick={handleDelete}
+            disabled={deleting}
+            className="btn-icon text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+            aria-label={`Eliminar ${producto.descripcion}`}
+            title="Eliminar"
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2 mt-3">
@@ -73,6 +88,7 @@ export function ProductoCard({ producto, eventoId }: Props) {
           <InlineField
             value={String(producto.pvp)}
             onSave={(v) => saveField("pvp", v)}
+            placeholder="PVP"
             type="number"
             prefix="$"
             className="font-semibold"
@@ -83,6 +99,7 @@ export function ProductoCard({ producto, eventoId }: Props) {
           <InlineField
             value={String(producto.cantidad)}
             onSave={(v) => saveField("cantidad", v)}
+            placeholder="Stock"
             type="number"
             className="font-semibold"
           />
@@ -91,9 +108,9 @@ export function ProductoCard({ producto, eventoId }: Props) {
           <p className="text-xs text-ink-subtle">Disponibles</p>
           <p
             className={cn(
-              "font-semibold",
-              disponibles === 0 && "text-rose-600",
-              disponibles > 0 && disponibles < 3 && "text-amber-600"
+              "font-semibold min-h-touch flex items-center",
+              disponibles === 0 && "text-rose-700",
+              disponibles > 0 && disponibles < 3 && "text-amber-700"
             )}
           >
             {disponibles}
@@ -105,9 +122,10 @@ export function ProductoCard({ producto, eventoId }: Props) {
         <>
           <button
             onClick={() => setExpanded((x) => !x)}
-            className="flex items-center gap-1 text-xs text-ink-subtle mt-3 hover:text-ink"
+            aria-expanded={expanded}
+            className="flex items-center gap-1 min-h-touch -mb-2 text-sm text-ink-muted hover:text-ink"
           >
-            {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            {expanded ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
             {expanded ? "Ocultar márgenes" : "Ver márgenes"}
           </button>
 
@@ -135,10 +153,18 @@ export function ProductoCard({ producto, eventoId }: Props) {
       )}
 
       {saveError && (
-        <p className="text-xs text-rose-600 mt-2">{saveError}</p>
+        <p className="text-xs text-rose-700 mt-2" role="alert">{saveError}</p>
       )}
       {deleteError && (
-        <p className="text-xs text-rose-600 mt-2">{deleteError}</p>
+        <p className="text-xs text-rose-700 mt-2" role="alert">{deleteError}</p>
+      )}
+
+      {fichaAbierta && (
+        <ProductoDetalleModal
+          producto={producto}
+          expositor={expositor}
+          onClose={() => setFichaAbierta(false)}
+        />
       )}
     </div>
   );
@@ -189,7 +215,8 @@ function InlineField({
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setEditing(false);
           }}
-          className="w-full bg-cream-100 rounded px-1 focus:outline-none focus:ring-1 focus:ring-rose-300"
+          aria-label={placeholder ?? "Editar valor"}
+          className="w-full min-h-touch text-base bg-cream-100 rounded px-2 focus:outline-none focus:ring-2 focus:ring-rose-700"
           autoFocus
         />
       </div>
@@ -200,10 +227,10 @@ function InlineField({
     <button
       onClick={startEdit}
       className={cn(
-        "text-left hover:bg-cream-100 rounded px-0.5 -mx-0.5 transition-colors",
+        "text-left min-h-touch hover:bg-cream-100 rounded px-1 -mx-1 transition-colors",
         className
       )}
-      title="Haz clic para editar"
+      title="Toca para editar"
     >
       {prefix && <span className="text-ink-subtle mr-0.5">{prefix}</span>}
       {value || <span className="text-ink-subtle italic">{placeholder}</span>}

@@ -22,28 +22,37 @@ export function EventoSelector({
     function onClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   return (
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded border-hairline bg-white text-sm hover:bg-cream-100 max-w-[200px] sm:max-w-xs"
+        aria-expanded={open}
+        aria-haspopup="true"
+        className="inline-flex items-center gap-1.5 min-h-touch px-3 rounded border border-line-strong bg-white text-sm hover:bg-cream-100 max-w-full sm:max-w-xs"
       >
         <span className="truncate">{active?.nombre ?? "Selecciona evento"}</span>
-        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-ink-subtle" />
+        <ChevronDown className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden />
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-64 max-h-80 overflow-auto bg-white rounded-lg border-hairline shadow-lg py-1 z-40">
+        <div className="absolute left-0 top-full mt-1 w-72 max-w-[calc(100vw-2rem)] max-h-80 overflow-auto bg-white rounded-lg border-hairline shadow-lg py-1 z-40">
           {eventos.map((e) => (
             <Link
               key={e.id}
               href={`/eventos/${e.id}`}
               onClick={() => setOpen(false)}
               className={cn(
-                "block px-3 py-2 text-sm hover:bg-cream-100",
+                "flex items-center min-h-touch px-3 text-sm hover:bg-cream-100",
                 e.id === activeId && "bg-cream-100 font-medium"
               )}
             >
@@ -54,7 +63,7 @@ export function EventoSelector({
             <Link
               href="/eventos/nuevo"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-1.5 px-3 py-2 text-sm text-rose-600 hover:bg-cream-100"
+              className="flex items-center gap-1.5 min-h-touch px-3 text-sm text-rose-700 hover:bg-cream-100"
             >
               <Plus className="w-3.5 h-3.5" />
               Nuevo evento
@@ -62,7 +71,7 @@ export function EventoSelector({
             <Link
               href="/eventos"
               onClick={() => setOpen(false)}
-              className="block px-3 py-2 text-sm text-ink-muted hover:bg-cream-100"
+              className="flex items-center min-h-touch px-3 text-sm text-ink-muted hover:bg-cream-100"
             >
               Ver todos
             </Link>

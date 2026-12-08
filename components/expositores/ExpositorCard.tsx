@@ -58,21 +58,23 @@ export function ExpositorCard({ expositor, productoCount, eventoId, onEdit }: Pr
             {badge.label}
           </span>
         </div>
-        <div className="flex gap-1 shrink-0">
+        <div className="flex shrink-0 -mr-2 -mt-2">
           <button
             onClick={onEdit}
-            className="btn-secondary h-8 px-2"
+            className="btn-icon"
             title="Editar marca"
+            aria-label="Editar marca"
           >
-            <Pencil size={14} />
+            <Pencil size={18} />
           </button>
           <button
             onClick={handleDelete}
             disabled={deleting}
-            className="btn h-8 px-2 bg-white border-hairline text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+            className="btn-icon text-rose-700 hover:bg-rose-50 hover:text-rose-800"
             title="Eliminar marca"
+            aria-label="Eliminar marca"
           >
-            <Trash2 size={14} />
+            <Trash2 size={18} />
           </button>
         </div>
       </div>
@@ -112,7 +114,7 @@ export function ExpositorCard({ expositor, productoCount, eventoId, onEdit }: Pr
       )}
 
       {deleteError && (
-        <p className="text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded">{deleteError}</p>
+        <p className="alert-error" role="alert">{deleteError}</p>
       )}
     </div>
   );

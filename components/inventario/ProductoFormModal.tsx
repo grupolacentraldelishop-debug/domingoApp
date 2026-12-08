@@ -67,14 +67,16 @@ export function ProductoFormModal({ expositor, eventoId, onClose }: Props) {
     <dialog
       ref={dialogRef}
       onClick={handleBackdropClick}
-      className="fixed inset-0 m-auto w-full max-w-lg rounded-lg bg-white p-0 shadow-xl backdrop:bg-ink/40 backdrop:backdrop-blur-sm open:flex open:flex-col"
+      onClose={onClose}
+      aria-labelledby="producto-form-titulo"
+      className="modal max-w-lg"
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-line">
         <div>
-          <h2 className="text-lg">Nuevo producto</h2>
+          <h2 id="producto-form-titulo" className="text-lg">Nuevo producto</h2>
           <p className="text-xs text-ink-muted">{expositor.nombre}</p>
         </div>
-        <button onClick={onClose} className="text-ink-muted hover:text-ink">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="btn-icon -mr-2 shrink-0">
           <X size={20} />
         </button>
       </div>
@@ -84,21 +86,23 @@ export function ProductoFormModal({ expositor, eventoId, onClose }: Props) {
         className="flex flex-col gap-4 px-5 py-4 overflow-y-auto"
       >
         <div>
-          <label className="label">Descripción / nombre del producto</label>
+          <label className="label" htmlFor="f-descripcion">Descripción / nombre del producto</label>
           <input
+            id="f-descripcion"
             {...register("descripcion")}
             className={cn("input mt-1", errors.descripcion && "ring-2 ring-rose-400")}
             placeholder="Ej: Collar de plata tejido"
             autoFocus
           />
           {errors.descripcion && (
-            <p className="text-xs text-rose-600 mt-1">{errors.descripcion.message}</p>
+            <p className="text-xs text-rose-700 mt-1" role="alert">{errors.descripcion.message}</p>
           )}
         </div>
 
         <div>
-          <label className="label">Código SKU (opcional)</label>
+          <label className="label" htmlFor="f-codigo">Código SKU (opcional)</label>
           <input
+            id="f-codigo"
             {...register("codigo")}
             className="input mt-1"
             placeholder="Ej: COL-001"
@@ -107,24 +111,26 @@ export function ProductoFormModal({ expositor, eventoId, onClose }: Props) {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="label">PVP ($)</label>
+            <label className="label" htmlFor="f-pvp">PVP ($)</label>
             <input
               type="number"
               step="0.01"
               min="0.01"
+              id="f-pvp"
               {...register("pvp", { valueAsNumber: true })}
               className={cn("input mt-1", errors.pvp && "ring-2 ring-rose-400")}
               placeholder="0.00"
             />
             {errors.pvp && (
-              <p className="text-xs text-rose-600 mt-1">{errors.pvp.message}</p>
+              <p className="text-xs text-rose-700 mt-1" role="alert">{errors.pvp.message}</p>
             )}
           </div>
           <div>
-            <label className="label">Cantidad en stock</label>
+            <label className="label" htmlFor="f-cantidad">Cantidad en stock</label>
             <input
               type="number"
               min="0"
+              id="f-cantidad"
               {...register("cantidad", { valueAsNumber: true })}
               className={cn("input mt-1", errors.cantidad && "ring-2 ring-rose-400")}
               placeholder="1"
@@ -159,7 +165,7 @@ export function ProductoFormModal({ expositor, eventoId, onClose }: Props) {
         )}
 
         {serverError && (
-          <p className="text-sm text-rose-600 bg-rose-50 px-3 py-2 rounded">{serverError}</p>
+          <p className="alert-error" role="alert">{serverError}</p>
         )}
 
         <div className="flex justify-end gap-2 pt-1">
