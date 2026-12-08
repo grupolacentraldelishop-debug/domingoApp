@@ -120,7 +120,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0001_init.sql              # Schema completo, triggers, RPC, vistas, RLS
 │   │   ├── 0002_fix_liquidacion_fee_pagado.sql
 │   │   ├── 0003_boleta_estado_anulacion.sql
-│   │   └── 0004_facturacion_excluir_anuladas.sql
+│   │   ├── 0004_facturacion_excluir_anuladas.sql
+│   │   └── 0005_vistas_security_invoker.sql   # Las vistas aplican el RLS de quien consulta
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
