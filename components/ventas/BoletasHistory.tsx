@@ -73,6 +73,11 @@ export function BoletasHistory({
                       {b.verificada_at ? "Verificada" : "Por verificar"}
                     </span>
                   )}
+                  {b.sin_conexion && (
+                    <span className="text-xs bg-cream-200 px-1.5 py-0.5 rounded text-ink-muted">
+                      Sin conexión
+                    </span>
+                  )}
                   {anulada && (
                     <span className="text-xs bg-red-100 px-1.5 py-0.5 rounded text-red-800 font-medium">
                       Anulada

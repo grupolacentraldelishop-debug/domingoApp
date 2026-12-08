@@ -1,5 +1,8 @@
 "use server";
 
+import { fallo, registrarError } from "@/lib/registro";
+import { esErrorDeRed } from "@/lib/errores";
+
 import Anthropic from "@anthropic-ai/sdk";
 import * as XLSX from "xlsx";
 import Papa from "papaparse";
@@ -186,8 +189,12 @@ export async function parsearIngreso(
     if (!toolUse) return { error: "No se pudieron extraer productos del documento. Intenta de nuevo." };
     return normalizarRespuesta(toolUse.input);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { error: `Error al procesar el documento: ${msg}` };
+    await registrarError("leer documento con IA", err);
+    return {
+      error: esErrorDeRed(err)
+        ? "No hay conexión para leer el documento. Revisa el internet e intenta de nuevo."
+        : "No se pudo leer el documento. Intenta de nuevo o prueba con otro formato (Excel, CSV o PDF).",
+    };
   }
 }
 
@@ -209,7 +216,7 @@ export async function bulkCreateProductos(
   }));
 
   const { error } = await supabase.from("productos").insert(rows);
-  if (error) return { error: error.message };
+  if (error) return fallo("importar productos", error, { eventoId, detalle: { filas: rows.length } });
 
   revalidatePath(`/eventos/${eventoId}/inventario`);
   return { creados: rows.length };

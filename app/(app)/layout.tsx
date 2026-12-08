@@ -4,6 +4,7 @@ import { Clock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getPerfil } from "@/lib/perfil";
 import { signOut } from "@/app/actions/auth";
+import { SincronizadorVentas } from "@/components/ventas/SincronizadorVentas";
 
 export default async function AppLayout({
   children,
@@ -32,7 +33,12 @@ export default async function AppLayout({
   const perfil = await getPerfil();
   if (perfil?.rol === "pendiente") return <CuentaPendiente email={perfil.email} />;
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <SincronizadorVentas />
+    </>
+  );
 }
 
 function CuentaPendiente({ email }: { email: string }) {

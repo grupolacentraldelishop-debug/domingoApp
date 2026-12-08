@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { registrarError } from "@/lib/registro";
 import { getPerfil } from "@/lib/perfil";
 
 const cambioRolSchema = z.object({
@@ -26,6 +27,7 @@ export async function cambiarRol(profileId: string, rol: string): Promise<{ erro
 
   // El trigger proteger_rol de la base valida "al menos un admin"
   if (error) {
+    if (!error.message.includes("al menos un admin")) await registrarError("cambiar rol", error);
     return {
       error: error.message.includes("al menos un admin")
         ? "Debe quedar al menos una admin en el equipo."

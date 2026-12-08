@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { registrarError } from "@/lib/registro";
 
 const eventoSchema = z.object({
   tipo: z.enum(["evento", "vitrina"]),
@@ -69,6 +70,7 @@ export async function createEvento(
     .single();
 
   if (error) {
+    if (error.code !== "42501") await registrarError("crear espacio", error);
     return {
       error: error.code === "42501"
         ? "Solo una admin puede crear espacios de venta."

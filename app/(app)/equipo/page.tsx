@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ScrollText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui/Header";
 import { getPerfil } from "@/lib/perfil";
@@ -34,7 +34,13 @@ export default async function EquipoPage() {
           <ArrowLeft className="w-4 h-4" aria-hidden />
           Volver
         </Link>
-        <h1 className="text-2xl mb-1">Equipo</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h1 className="text-2xl">Equipo</h1>
+          <Link href="/equipo/registro" className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline">
+            <ScrollText className="w-4 h-4" aria-hidden />
+            Registro técnico
+          </Link>
+        </div>
         <p className="text-sm text-ink-muted mb-5">
           Quien crea una cuenta queda sin acceso hasta que le asignes un rol.
           {pendientes > 0 && (

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { fallo } from "@/lib/registro";
 import { z } from "zod";
 import { Update } from "@/lib/supabase/types";
 
@@ -25,14 +26,14 @@ export async function createProducto(
 ) {
   const supabase = createClient();
   const parsed = ProductoSchema.safeParse(values);
-  if (!parsed.success) return { error: "Datos inválidos" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del formulario." };
 
   const { error } = await supabase.from("productos").insert({
     ...parsed.data,
     expositor_id: expositorId,
   });
 
-  if (error) return { error: error.message };
+  if (error) return fallo("crear producto", error, { eventoId });
   revalidateInventario(eventoId);
   return { success: true };
 }
@@ -65,7 +66,7 @@ export async function updateProductoField(
     .update(updateData)
     .eq("id", productoId);
 
-  if (error) return { error: error.message };
+  if (error) return fallo(`editar producto (${field})`, error, { eventoId });
   revalidateInventario(eventoId);
   return { success: true };
 }
@@ -85,7 +86,7 @@ export async function deleteProducto(productoId: string, eventoId: string) {
   }
 
   const { error } = await supabase.from("productos").delete().eq("id", productoId);
-  if (error) return { error: error.message };
+  if (error) return fallo("borrar producto", error, { eventoId });
   revalidateInventario(eventoId);
   return { success: true };
 }
