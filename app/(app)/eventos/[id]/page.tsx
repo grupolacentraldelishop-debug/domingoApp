@@ -2,12 +2,14 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Calendar, MapPin, Tag, Package, ShoppingBag, BarChart3, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
+import { getPerfil } from "@/lib/perfil";
+import { rangoFechas } from "@/lib/espacios";
 
 const ESTADO_BADGE: Record<string, string> = {
   planeacion: "bg-cream-200 text-ink-muted",
   en_curso: "bg-rose-100 text-rose-700",
-  cerrado: "bg-line text-ink-subtle",
+  cerrado: "bg-line text-ink-muted",
 };
 const ESTADO_LABEL: Record<string, string> = {
   planeacion: "Planeación",
@@ -16,10 +18,10 @@ const ESTADO_LABEL: Record<string, string> = {
 };
 
 const MODULOS = [
-  { href: "expositores", label: "Marcas", icon: Tag, desc: "Gestionar expositores" },
-  { href: "inventario", label: "Inventario", icon: Package, desc: "Productos y stock" },
-  { href: "ventas", label: "Ventas", icon: ShoppingBag, desc: "Registrar boletas" },
-  { href: "reportes", label: "Reportes", icon: BarChart3, desc: "Liquidación y gastos" },
+  { href: "expositores", label: "Marcas", icon: Tag, desc: "Gestionar expositores", soloAdmin: true },
+  { href: "inventario", label: "Inventario", icon: Package, desc: "Productos y stock", soloAdmin: true },
+  { href: "ventas", label: "Ventas", icon: ShoppingBag, desc: "Registrar boletas", soloAdmin: false },
+  { href: "reportes", label: "Reportes", icon: BarChart3, desc: "Liquidación por marca", soloAdmin: false },
 ] as const;
 
 export default async function EventoHome({
@@ -29,10 +31,11 @@ export default async function EventoHome({
 }) {
   const supabase = createClient();
 
-  const [{ data: evento }, { data: stats }] = await Promise.all([
+  const [perfil, { data: evento }, { data: stats }] = await Promise.all([
+    getPerfil(),
     supabase
       .from("eventos")
-      .select("nombre, fecha_inicio, fecha_fin, lugar, descripcion, estado")
+      .select("nombre, tipo, fecha_inicio, fecha_fin, lugar, descripcion, estado")
       .eq("id", params.id)
       .single(),
     supabase
@@ -55,7 +58,7 @@ export default async function EventoHome({
           <div className="mt-2 flex flex-wrap gap-3 text-sm text-ink-muted">
             <span className="inline-flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5" />
-              {formatDate(evento.fecha_inicio)} – {formatDate(evento.fecha_fin)}
+              {rangoFechas(evento.tipo, evento.fecha_inicio, evento.fecha_fin)}
             </span>
             {evento.lugar && (
               <span className="inline-flex items-center gap-1">
@@ -65,9 +68,13 @@ export default async function EventoHome({
             )}
           </div>
         </div>
-        <span className={`text-xs px-2 py-0.5 rounded-full ${ESTADO_BADGE[evento.estado] ?? ""}`}>
-          {ESTADO_LABEL[evento.estado] ?? evento.estado}
-        </span>
+        {evento.tipo === "vitrina" ? (
+          <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">Vitrina</span>
+        ) : (
+          <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${ESTADO_BADGE[evento.estado] ?? ""}`}>
+            {ESTADO_LABEL[evento.estado] ?? evento.estado}
+          </span>
+        )}
       </div>
 
       {evento.descripcion && (
@@ -82,14 +89,14 @@ export default async function EventoHome({
 
       <h2 className="text-lg mb-3">Módulos</h2>
       <ul className="grid gap-3 sm:grid-cols-2">
-        {MODULOS.map(({ href, label, icon: Icon, desc }) => (
+        {MODULOS.filter((m) => perfil?.rol === "admin" || !m.soloAdmin).map(({ href, label, icon: Icon, desc }) => (
           <li key={href}>
             <Link
               href={`/eventos/${params.id}/${href}`}
               className="card flex items-center gap-3 hover:border-rose-300 transition-colors"
             >
               <div className="w-10 h-10 rounded bg-cream-100 flex items-center justify-center">
-                <Icon className="w-5 h-5 text-rose-600" />
+                <Icon className="w-5 h-5 text-rose-700" aria-hidden />
               </div>
               <div className="flex-1">
                 <div className="font-medium">{label}</div>
@@ -107,7 +114,7 @@ export default async function EventoHome({
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="card py-3">
-      <div className="text-xs text-ink-subtle uppercase tracking-wide">{label}</div>
+      <div className="text-xs text-ink-muted uppercase tracking-wide">{label}</div>
       <div className="text-xl font-display mt-0.5">{value}</div>
     </div>
   );

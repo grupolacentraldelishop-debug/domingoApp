@@ -6,13 +6,30 @@ import { Tables } from "@/lib/supabase/types";
 export default async function VentasPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
 
-  const { data: expositores } = await supabase
-    .from("expositores")
-    .select("id, nombre")
-    .eq("evento_id", params.id);
+  const { data: espacio } = await supabase
+    .from("eventos")
+    .select("tipo")
+    .eq("id", params.id)
+    .single();
 
-  const expositorMap = new Map((expositores ?? []).map((e) => [e.id, e.nombre]));
-  const expositorIds = (expositores ?? []).map((e) => e.id);
+  // En un Evento también se venden productos de la Vitrina (inventario separado);
+  // se marcan con "· Vitrina" para que se sepa de dónde sale el stock.
+  const [{ data: propias }, { data: deVitrina }] = await Promise.all([
+    supabase.from("expositores").select("id, nombre").eq("evento_id", params.id),
+    espacio?.tipo === "evento"
+      ? supabase
+          .from("expositores")
+          .select("id, nombre, eventos!inner(tipo)")
+          .eq("eventos.tipo", "vitrina")
+      : Promise.resolve({ data: [] as { id: string; nombre: string }[] }),
+  ]);
+
+  const expositores = [
+    ...(propias ?? []),
+    ...(deVitrina ?? []).map((e) => ({ id: e.id, nombre: `${e.nombre} · Vitrina` })),
+  ];
+  const expositorMap = new Map(expositores.map((e) => [e.id, e.nombre]));
+  const expositorIds = expositores.map((e) => e.id);
 
   const [productosResult, boletasResult] = await Promise.all([
     expositorIds.length

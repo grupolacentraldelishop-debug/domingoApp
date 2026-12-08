@@ -121,7 +121,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0002_fix_liquidacion_fee_pagado.sql
 │   │   ├── 0003_boleta_estado_anulacion.sql
 │   │   ├── 0004_facturacion_excluir_anuladas.sql
-│   │   └── 0005_vistas_security_invoker.sql   # Las vistas aplican el RLS de quien consulta
+│   │   ├── 0005_vistas_security_invoker.sql   # Las vistas aplican el RLS de quien consulta
+│   │   └── 0006_equipo_espacios_auditoria.sql # Roles admin/vendedora/pendiente, Vitrina, registro de quién
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -201,10 +202,18 @@ Solo se usan Client Components donde hay estado de React, hooks o suscripciones 
 ### 4. `<Suspense>` en la página de login
 `LoginClient.tsx` usa `useSearchParams()`. Next.js 14 requiere que cualquier Client Component que use `useSearchParams` esté envuelto en `<Suspense>` dentro de un Server Component padre, o fallará el prerendering en build. `page.tsx` es el Server Component wrapper; `LoginClient.tsx` tiene toda la lógica.
 
-### 5. Roles y RLS
-- **owner**: ve todos sus eventos y puede hacer cualquier operación.
-- **colaborador**: solo puede registrar boletas en los eventos a los que fue invitado. No ve reportes, gastos ni liquidaciones.
-- Las políticas RLS están en `0001_init.sql`. Si cambias permisos, modifícalos ahí.
+### 5. Roles, espacios y RLS
+Roles en `profiles.rol` (desde `0006_equipo_espacios_auditoria.sql`):
+- **admin**: ve y administra todos los espacios, marcas, inventario, reportes, gastos y el equipo (`/equipo`).
+- **vendedora**: ve todos los espacios, vende y anula en cualquiera y ve Reportes. No edita marcas ni inventario y no ve gastos.
+- **pendiente**: cuenta recién creada; no ve nada hasta que una admin le asigna rol. Es el default de `handle_new_user`.
+- `is_owner_of(evento)` = es admin; `is_collaborator_of(evento)` = es admin o vendedora. Se conservaron esos nombres para no reescribir las políticas de `0001_init.sql`. `evento_colaboradores` ya no se usa.
+- El trigger `proteger_rol` impide que alguien que no es admin cambie roles y que el equipo se quede sin admins.
+- En la app: `getPerfil()` (`lib/perfil.ts`, cacheado por request) y `lib/roles.ts` (sin código de servidor, usable en Client Components).
+
+Espacios de venta: la tabla sigue llamándose `eventos`, con `tipo` = `evento` (temporal, `fecha_fin` obligatoria) o `vitrina` (permanente, `fecha_fin` nula). Cada espacio tiene su propio inventario. En un Evento se pueden vender productos de la Vitrina: la boleta y las ventas quedan con el `evento_id` donde se vendió, y el stock y la liquidación son de la marca de la Vitrina (`liquidacion_marca` agrupa por expositor). Por eso Reportes filtra el detalle por `expositores.evento_id` y no por `ventas.evento_id`.
+
+Registro de quién: `boletas.registrado_por`, `boletas.anulada_por/anulada_at/motivo_anulacion`, `creado_por` en eventos/expositores/productos/gastos, y `producto_precios` (historial de cambios de PVP, lo llena un trigger). Las boletas tienen dos relaciones con `profiles`: al embeber hay que nombrarla (`profiles!boletas_registrado_por_fkey(nombre)`).
 
 ### 6. Tipos Supabase (`lib/supabase/types.ts`)
 Generados con `supabase gen types typescript`. **No editar a mano.** Al hacer cambios al schema, regenerar con:

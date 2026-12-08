@@ -6,9 +6,10 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
 const eventoSchema = z.object({
+  tipo: z.enum(["evento", "vitrina"]),
   nombre: z.string().min(1, "Nombre requerido").max(120),
-  fecha_inicio: z.string().min(1),
-  fecha_fin: z.string().min(1),
+  fecha_inicio: z.string().min(1, "Fecha requerida"),
+  fecha_fin: z.string().optional().or(z.literal("")),
   lugar: z.string().max(200).optional().or(z.literal("")),
   descripcion: z.string().max(500).optional().or(z.literal("")),
 });
@@ -23,9 +24,10 @@ export async function createEvento(
   formData: FormData
 ): Promise<EventoFormState> {
   const parsed = eventoSchema.safeParse({
+    tipo: formData.get("tipo") ?? "evento",
     nombre: formData.get("nombre"),
     fecha_inicio: formData.get("fecha_inicio"),
-    fecha_fin: formData.get("fecha_fin"),
+    fecha_fin: formData.get("fecha_fin") ?? "",
     lugar: formData.get("lugar"),
     descripcion: formData.get("descripcion"),
   });
@@ -39,7 +41,12 @@ export async function createEvento(
     return { fieldErrors };
   }
 
-  if (parsed.data.fecha_fin < parsed.data.fecha_inicio) {
+  const esVitrina = parsed.data.tipo === "vitrina";
+  const fechaFin = esVitrina ? null : parsed.data.fecha_fin || null;
+  if (!esVitrina && !fechaFin) {
+    return { fieldErrors: { fecha_fin: "Fecha requerida" } };
+  }
+  if (fechaFin && fechaFin < parsed.data.fecha_inicio) {
     return { fieldErrors: { fecha_fin: "Fecha fin no puede ser antes que inicio" } };
   }
 
@@ -51,16 +58,23 @@ export async function createEvento(
     .from("eventos")
     .insert({
       owner_id: user.id,
+      tipo: parsed.data.tipo,
       nombre: parsed.data.nombre,
       fecha_inicio: parsed.data.fecha_inicio,
-      fecha_fin: parsed.data.fecha_fin,
+      fecha_fin: fechaFin,
       lugar: parsed.data.lugar || null,
       descripcion: parsed.data.descripcion || null,
     })
     .select("id")
     .single();
 
-  if (error) return { error: error.message };
+  if (error) {
+    return {
+      error: error.code === "42501"
+        ? "Solo una admin puede crear espacios de venta."
+        : "No se pudo crear el espacio. Intenta de nuevo.",
+    };
+  }
 
   revalidatePath("/eventos");
   redirect(`/eventos/${data.id}`);

@@ -17,6 +17,9 @@ export type Database = {
     Tables: {
       boletas: {
         Row: {
+          anulada_at: string | null
+          anulada_por: string | null
+          motivo_anulacion: string | null
           cliente: string
           cliente_direccion: string | null
           cliente_email: string | null
@@ -35,6 +38,9 @@ export type Database = {
           total_pvp: number
         }
         Insert: {
+          anulada_at?: string | null
+          anulada_por?: string | null
+          motivo_anulacion?: string | null
           cliente?: string
           cliente_direccion?: string | null
           cliente_email?: string | null
@@ -53,6 +59,9 @@ export type Database = {
           total_pvp?: number
         }
         Update: {
+          anulada_at?: string | null
+          anulada_por?: string | null
+          motivo_anulacion?: string | null
           cliente?: string
           cliente_direccion?: string | null
           cliente_email?: string | null
@@ -125,10 +134,12 @@ export type Database = {
       }
       eventos: {
         Row: {
+          creado_por: string | null
+          tipo: string
           created_at: string
           descripcion: string | null
           estado: string
-          fecha_fin: string
+          fecha_fin: string | null
           fecha_inicio: string
           id: string
           lugar: string | null
@@ -136,10 +147,12 @@ export type Database = {
           owner_id: string
         }
         Insert: {
+          creado_por?: string | null
+          tipo?: string
           created_at?: string
           descripcion?: string | null
           estado?: string
-          fecha_fin: string
+          fecha_fin?: string | null
           fecha_inicio: string
           id?: string
           lugar?: string | null
@@ -147,10 +160,12 @@ export type Database = {
           owner_id: string
         }
         Update: {
+          creado_por?: string | null
+          tipo?: string
           created_at?: string
           descripcion?: string | null
           estado?: string
-          fecha_fin?: string
+          fecha_fin?: string | null
           fecha_inicio?: string
           id?: string
           lugar?: string | null
@@ -169,6 +184,7 @@ export type Database = {
       }
       expositores: {
         Row: {
+          creado_por: string | null
           comision_dominga: number
           created_at: string
           estado: string
@@ -181,6 +197,7 @@ export type Database = {
           tiene_iva: boolean
         }
         Insert: {
+          creado_por?: string | null
           comision_dominga?: number
           created_at?: string
           estado?: string
@@ -193,6 +210,7 @@ export type Database = {
           tiene_iva?: boolean
         }
         Update: {
+          creado_por?: string | null
           comision_dominga?: number
           created_at?: string
           estado?: string
@@ -216,6 +234,7 @@ export type Database = {
       }
       gastos: {
         Row: {
+          creado_por: string | null
           concepto: string
           created_at: string
           evento_id: string
@@ -224,6 +243,7 @@ export type Database = {
           monto: number
         }
         Insert: {
+          creado_por?: string | null
           concepto: string
           created_at?: string
           evento_id: string
@@ -232,6 +252,7 @@ export type Database = {
           monto: number
         }
         Update: {
+          creado_por?: string | null
           concepto?: string
           created_at?: string
           evento_id?: string
@@ -249,8 +270,36 @@ export type Database = {
           },
         ]
       }
+      producto_precios: {
+        Row: {
+          cambiado_at: string
+          cambiado_por: string | null
+          id: string
+          producto_id: string
+          pvp_anterior: number
+          pvp_nuevo: number
+        }
+        Insert: {
+          cambiado_at?: string
+          cambiado_por?: string | null
+          id?: string
+          producto_id: string
+          pvp_anterior: number
+          pvp_nuevo: number
+        }
+        Update: {
+          cambiado_at?: string
+          cambiado_por?: string | null
+          id?: string
+          producto_id?: string
+          pvp_anterior?: number
+          pvp_nuevo?: number
+        }
+        Relationships: []
+      }
       productos: {
         Row: {
+          creado_por: string | null
           cantidad: number
           codigo: string | null
           created_at: string
@@ -265,6 +314,7 @@ export type Database = {
           vendidos: number
         }
         Insert: {
+          creado_por?: string | null
           cantidad?: number
           codigo?: string | null
           created_at?: string
@@ -279,6 +329,7 @@ export type Database = {
           vendidos?: number
         }
         Update: {
+          creado_por?: string | null
           cantidad?: number
           codigo?: string | null
           created_at?: string
@@ -444,8 +495,13 @@ export type Database = {
       }
     }
     Functions: {
-      anular_boleta: { Args: { p_boleta_id: string }; Returns: undefined }
+      anular_boleta: {
+        Args: { p_boleta_id: string; p_motivo?: string }
+        Returns: undefined
+      }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_collaborator_of: { Args: { p_evento_id: string }; Returns: boolean }
+      is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_owner_of: { Args: { p_evento_id: string }; Returns: boolean }
       registrar_boleta: {
         Args: {

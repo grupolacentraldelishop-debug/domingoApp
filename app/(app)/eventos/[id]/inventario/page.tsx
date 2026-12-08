@@ -1,8 +1,12 @@
+import { redirect } from "next/navigation";
+import { getPerfil } from "@/lib/perfil";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 import { InventarioClient } from "@/components/inventario/InventarioClient";
 
 export default async function InventarioPage({ params }: { params: { id: string } }) {
+  const perfil = await getPerfil();
+  if (perfil?.rol !== "admin") redirect(`/eventos/${params.id}/ventas`);
   const supabase = createClient();
 
   const { data: expositores } = await supabase
