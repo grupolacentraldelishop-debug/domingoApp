@@ -19,6 +19,7 @@ export interface RegistrarBoletaArgs {
   clienteDireccion: string | null;
   clienteTelefono: string | null;
   items: BoletaItem[];
+  comprobante?: string | null;
 }
 
 export async function registrarBoleta(args: RegistrarBoletaArgs) {
@@ -37,6 +38,7 @@ export async function registrarBoleta(args: RegistrarBoletaArgs) {
     p_cliente_direccion: args.clienteDireccion,
     p_cliente_telefono: args.clienteTelefono,
     p_items: args.items as unknown as import("@/lib/supabase/types").Json,
+    p_comprobante: args.comprobante?.slice(0, 60) ?? null,
   });
 
   if (error) return { error: error.message };
@@ -68,5 +70,30 @@ export async function anularBoleta(boletaId: string, eventoId: string, motivo: s
   revalidatePath(`/eventos/${eventoId}/ventas/anuladas`);
   revalidatePath(`/eventos/${eventoId}/reportes`);
   revalidatePath(`/eventos/${eventoId}`);
+  return { success: true };
+}
+
+export async function verificarTransferencia(
+  boletaId: string,
+  eventoId: string,
+  verificada: boolean,
+  comprobante?: string
+) {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("verificar_transferencia", {
+    p_boleta_id: boletaId,
+    p_verificada: verificada,
+    p_comprobante: comprobante?.trim().slice(0, 60) || null,
+  });
+  if (error) {
+    if (error.message.includes("anulada")) return { error: "Esta boleta está anulada." };
+    if (error.message.includes("Sin permisos")) {
+      return { error: "Tu cuenta no tiene permiso para verificar transferencias aquí." };
+    }
+    return { error: "No se pudo guardar. Revisa tu conexión e intenta otra vez." };
+  }
+  revalidatePath(`/eventos/${eventoId}/caja`);
+  revalidatePath(`/eventos/${eventoId}/ventas`);
+  revalidatePath(`/eventos/${eventoId}/ventas/historial`);
   return { success: true };
 }

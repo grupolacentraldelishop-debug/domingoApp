@@ -3,21 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Tag, Package, ShoppingBag, BarChart3 } from "lucide-react";
+import { Tag, Package, ShoppingBag, Wallet, BarChart3 } from "lucide-react";
 
 const ITEMS = [
   { href: "expositores", label: "Marcas", icon: Tag, soloAdmin: true },
   { href: "inventario", label: "Inventario", icon: Package, soloAdmin: true },
   { href: "ventas", label: "Ventas", icon: ShoppingBag, soloAdmin: false },
+  { href: "caja", label: "Caja", icon: Wallet, soloAdmin: false },
   { href: "reportes", label: "Reportes", icon: BarChart3, soloAdmin: false },
 ] as const;
+
+const COLS: Record<number, string> = { 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5" };
 
 export function EventoNav({ eventoId, esAdmin }: { eventoId: string; esAdmin: boolean }) {
   const pathname = usePathname();
   const items = ITEMS.filter((i) => esAdmin || !i.soloAdmin);
   return (
     <nav aria-label="Secciones del evento" className="border-b border-line bg-cream-50 sticky top-14 z-20">
-      <div className={cn("max-w-5xl mx-auto grid", items.length === 4 ? "grid-cols-4" : "grid-cols-2")}>
+      <div className={cn("max-w-5xl mx-auto grid", COLS[items.length] ?? "grid-cols-3")}>
         {items.map(({ href, label, icon: Icon }) => {
           const path = `/eventos/${eventoId}/${href}`;
           const active = pathname.startsWith(path);

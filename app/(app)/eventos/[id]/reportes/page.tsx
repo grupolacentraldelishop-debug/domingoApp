@@ -191,8 +191,11 @@ export default async function ReportesPage({ params }: { params: { id: string } 
 
       {/* Ventas con datos de facturación */}
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg">Ventas con datos de facturación</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 className="text-lg">
+            Ventas con datos de facturación{" "}
+            <span className="text-sm font-sans font-normal text-ink-muted">({(facturacion ?? []).length})</span>
+          </h2>
           {(facturacion ?? []).length > 0 && (
             <ExportCSV rows={facturacion ?? []} />
           )}

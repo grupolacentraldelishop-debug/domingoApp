@@ -37,6 +37,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [query, setQuery] = useState("");
   const [metodoPago, setMetodoPago] = useState<string>("efectivo");
+  const [comprobante, setComprobante] = useState("");
   const [pideFactura, setPideFactura] = useState(false);
   const [facturaId, setFacturaId] = useState("");
   const [facturaRazon, setFacturaRazon] = useState("");
@@ -151,6 +152,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       clienteDireccion: pideFactura ? (facturaDir || null) : null,
       clienteTelefono: pideFactura ? (facturaTel || null) : null,
       items: cart.map((i) => ({ producto_id: i.productoId, cantidad: i.cantidad })),
+      comprobante: metodoPago === "transferencia" ? comprobante.trim() || null : null,
     });
 
     setSubmitting(false);
@@ -180,6 +182,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
         return next;
       });
       setCart([]);
+      setComprobante("");
       setPideFactura(false);
       setFacturaId("");
       setFacturaRazon("");
@@ -347,6 +350,26 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
               ))}
             </div>
           </div>
+
+          {metodoPago === "transferencia" && (
+            <div>
+              <label className="label" htmlFor="f-comprobante">
+                N.º de comprobante <span className="font-normal text-ink-muted">(opcional)</span>
+              </label>
+              <input
+                id="f-comprobante"
+                value={comprobante}
+                onChange={(e) => setComprobante(e.target.value)}
+                maxLength={60}
+                autoComplete="off"
+                className="input mt-1"
+                placeholder="Ej. 123456789"
+              />
+              <p className="text-xs text-ink-muted mt-1">
+                Ayuda a encontrarla en el banco al verificar.
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="flex items-center gap-3 min-h-touch cursor-pointer">
