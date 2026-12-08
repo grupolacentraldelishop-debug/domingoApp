@@ -128,7 +128,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0005_vistas_security_invoker.sql   # Las vistas aplican el RLS de quien consulta
 │   │   ├── 0006_equipo_espacios_auditoria.sql # Roles admin/vendedora/pendiente, Vitrina, registro de quién
 │   │   ├── 0007_perfiles_visibles_equipo.sql  # Admins y vendedoras ven los nombres del resto del equipo
-│   │   └── 0008_caja_transferencias.sql       # Comprobante y verificación de transferencias, cierres_caja
+│   │   ├── 0008_caja_transferencias.sql       # Comprobante y verificación de transferencias, cierres_caja
+│   │   └── 0009_transferencias_pasadas_verificadas.sql # Marca como verificadas las transferencias anteriores a dic 2026
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
