@@ -36,7 +36,9 @@ export function ExportVentasExcel({ boletas, marcas, espacioNombre }: Props) {
           "Producto",
           "Cantidad",
           "Precio unitario",
-          "Total",
+          "Descuento",
+          "Promoción",
+          "Total cobrado",
           "Para la marca",
           "Para Dominga",
           "Motivo de anulación",
@@ -62,6 +64,8 @@ export function ExportVentasExcel({ boletas, marcas, espacioNombre }: Props) {
             v.descripcion,
             v.cantidad,
             v.pvp_unitario,
+            v.descuento,
+            v.promocion_nombre ?? "",
             v.pvp,
             v.margen_marca,
             v.margen_dominga,
@@ -73,7 +77,7 @@ export function ExportVentasExcel({ boletas, marcas, espacioNombre }: Props) {
         {
           nombre: "Ventas",
           filas,
-          anchos: [20, 10, 9, 14, 16, 14, 14, 22, 22, 32, 9, 14, 10, 13, 13, 28],
+          anchos: [20, 10, 9, 14, 16, 14, 14, 22, 22, 32, 9, 14, 11, 24, 13, 13, 13, 28],
         },
       ]);
     } catch {

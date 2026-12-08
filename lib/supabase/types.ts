@@ -35,6 +35,7 @@ export type Database = {
           pide_factura: boolean
           registrado_por: string | null
           sin_conexion: boolean
+          total_descuento: number
           total_dominga: number
           total_marca: number
           total_pvp: number
@@ -60,6 +61,7 @@ export type Database = {
           pide_factura?: boolean
           registrado_por?: string | null
           sin_conexion?: boolean
+          total_descuento?: number
           total_dominga?: number
           total_marca?: number
           total_pvp?: number
@@ -85,6 +87,7 @@ export type Database = {
           pide_factura?: boolean
           registrado_por?: string | null
           sin_conexion?: boolean
+          total_descuento?: number
           total_dominga?: number
           total_marca?: number
           total_pvp?: number
@@ -463,6 +466,101 @@ export type Database = {
           },
         ]
       }
+      promocion_productos: {
+        Row: {
+          producto_id: string
+          promocion_id: string
+        }
+        Insert: {
+          producto_id: string
+          promocion_id: string
+        }
+        Update: {
+          producto_id?: string
+          promocion_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promocion_productos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "promocion_productos_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      promociones: {
+        Row: {
+          activa: boolean
+          combinable: boolean
+          created_at: string
+          creado_por: string | null
+          dias_semana: number[] | null
+          expositor_id: string
+          fecha_fin: string | null
+          fecha_inicio: string | null
+          id: string
+          lleva: number | null
+          nombre: string
+          paga: number | null
+          porcentaje: number | null
+          precio: number | null
+          tipo: string
+          todos_los_productos: boolean
+        }
+        Insert: {
+          activa?: boolean
+          combinable?: boolean
+          created_at?: string
+          creado_por?: string | null
+          dias_semana?: number[] | null
+          expositor_id: string
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id?: string
+          lleva?: number | null
+          nombre: string
+          paga?: number | null
+          porcentaje?: number | null
+          precio?: number | null
+          tipo: string
+          todos_los_productos?: boolean
+        }
+        Update: {
+          activa?: boolean
+          combinable?: boolean
+          created_at?: string
+          creado_por?: string | null
+          dias_semana?: number[] | null
+          expositor_id?: string
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id?: string
+          lleva?: number | null
+          nombre?: string
+          paga?: number | null
+          porcentaje?: number | null
+          precio?: number | null
+          tipo?: string
+          todos_los_productos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promociones_expositor_id_fkey"
+            columns: ["expositor_id"]
+            isOneToOne: false
+            referencedRelation: "expositores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -541,6 +639,7 @@ export type Database = {
           cantidad: number
           created_at: string
           descripcion: string
+          descuento: number
           evento_id: string
           expositor_id: string
           id: string
@@ -549,6 +648,8 @@ export type Database = {
           margen_marca: number
           margen_marca_unitario: number
           producto_id: string
+          promocion_id: string | null
+          promocion_nombre: string | null
           pvp: number
           pvp_unitario: number
         }
@@ -557,6 +658,7 @@ export type Database = {
           cantidad?: number
           created_at?: string
           descripcion: string
+          descuento?: number
           evento_id: string
           expositor_id: string
           id?: string
@@ -565,6 +667,8 @@ export type Database = {
           margen_marca: number
           margen_marca_unitario: number
           producto_id: string
+          promocion_id?: string | null
+          promocion_nombre?: string | null
           pvp: number
           pvp_unitario: number
         }
@@ -573,6 +677,7 @@ export type Database = {
           cantidad?: number
           created_at?: string
           descripcion?: string
+          descuento?: number
           evento_id?: string
           expositor_id?: string
           id?: string
@@ -581,6 +686,8 @@ export type Database = {
           margen_marca?: number
           margen_marca_unitario?: number
           producto_id?: string
+          promocion_id?: string | null
+          promocion_nombre?: string | null
           pvp?: number
           pvp_unitario?: number
         }
@@ -607,6 +714,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "ventas_promocion_id_fkey"
+            columns: ["promocion_id"]
+            isOneToOne: false
+            referencedRelation: "promociones"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ventas_producto_id_fkey"
             columns: ["producto_id"]
             isOneToOne: false
@@ -628,6 +742,7 @@ export type Database = {
           nombre: string | null
           pago_envio: number | null
           tiene_iva: boolean | null
+          total_descuento: number | null
           total_margen_dominga: number | null
           total_margen_marca: number | null
           total_ventas: number | null

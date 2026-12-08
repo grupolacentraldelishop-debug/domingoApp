@@ -3,6 +3,7 @@ import { getPerfil } from "@/lib/perfil";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 import { InventarioClient } from "@/components/inventario/InventarioClient";
+import { cargarPromos } from "@/lib/promociones";
 
 export default async function InventarioPage({ params }: { params: { id: string } }) {
   const perfil = await getPerfil();
@@ -17,13 +18,12 @@ export default async function InventarioPage({ params }: { params: { id: string 
 
   const expositorIds = (expositores ?? []).map((e) => e.id);
 
-  const { data: productos } = expositorIds.length
-    ? await supabase
-        .from("productos")
-        .select("*")
-        .in("expositor_id", expositorIds)
-        .order("descripcion")
-    : { data: [] };
+  const [{ data: productos }, promos] = await Promise.all([
+    expositorIds.length
+      ? supabase.from("productos").select("*").in("expositor_id", expositorIds).order("descripcion")
+      : Promise.resolve({ data: [] }),
+    cargarPromos(supabase, expositorIds),
+  ]);
 
   const list = productos ?? [];
   const totalSkus = list.length;
@@ -51,6 +51,7 @@ export default async function InventarioPage({ params }: { params: { id: string 
         eventoId={params.id}
         expositores={expositores ?? []}
         productos={list}
+        promos={promos.filter((p) => p.activa)}
       />
     </main>
   );

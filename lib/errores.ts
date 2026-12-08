@@ -35,6 +35,9 @@ export function mensajeAmigable(error: ErrorLike): string {
   if (/Producto no encontrado/i.test(msg)) {
     return "Un producto del carrito ya no existe (pudo haberse borrado). Recarga la página.";
   }
+  if (/Descuento inválido|Promoción inválida/i.test(msg)) {
+    return "La promoción de un producto ya no existe o cambió. Recarga la página y vuelve a armar la venta.";
+  }
   if (code === "42501" || /no autorizado|sin permisos|permission denied|row-level security/i.test(msg)) {
     return "Tu cuenta no tiene permiso para hacer esto. Pide ayuda a una admin.";
   }

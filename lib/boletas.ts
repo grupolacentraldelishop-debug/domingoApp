@@ -3,7 +3,16 @@ import type { createClient } from "@/lib/supabase/server";
 
 export type VentaBoleta = Pick<
   Tables<"ventas">,
-  "id" | "descripcion" | "cantidad" | "pvp_unitario" | "pvp" | "margen_marca" | "margen_dominga" | "expositor_id"
+  | "id"
+  | "descripcion"
+  | "cantidad"
+  | "pvp_unitario"
+  | "pvp"
+  | "margen_marca"
+  | "margen_dominga"
+  | "expositor_id"
+  | "descuento"
+  | "promocion_nombre"
 >;
 
 export type BoletaConDetalle = Tables<"boletas"> & {
@@ -15,7 +24,7 @@ export type BoletaConDetalle = Tables<"boletas"> & {
 
 // boletas tiene dos relaciones con profiles, así que cada embed tiene que nombrar su FK
 export const BOLETA_SELECT =
-  "*, registrador:profiles!boletas_registrado_por_fkey(nombre), anulador:profiles!boletas_anulada_por_fkey(nombre), verificador:profiles!boletas_verificada_por_fkey(nombre), ventas(id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, margen_dominga, expositor_id)";
+  "*, registrador:profiles!boletas_registrado_por_fkey(nombre), anulador:profiles!boletas_anulada_por_fkey(nombre), verificador:profiles!boletas_verificada_por_fkey(nombre), ventas(id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, margen_dominga, expositor_id, descuento, promocion_nombre)";
 
 type BoletaRaw = Tables<"boletas"> & {
   registrador: { nombre: string } | null;

@@ -37,7 +37,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
       : Promise.resolve({ data: [] as Tables<"gastos">[] }),
     supabase
       .from("boletas")
-      .select("id, total_pvp, total_dominga, metodo_pago, fecha")
+      .select("id, total_pvp, total_dominga, total_descuento, metodo_pago, fecha")
       .eq("evento_id", params.id)
       .eq("estado", "activa"),
     supabase
@@ -51,7 +51,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
     supabase
       .from("ventas")
       .select(
-        "expositor_id, producto_id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, productos(codigo), boletas!inner(estado), expositores!inner(evento_id)"
+        "expositor_id, producto_id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, descuento, productos(codigo), boletas!inner(estado), expositores!inner(evento_id)"
       )
       .eq("expositores.evento_id", params.id)
       .eq("boletas.estado", "activa"),
@@ -98,6 +98,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
   const bs = boletas ?? [];
 
   const totalVentas = bs.reduce((acc, b) => acc + (b.total_pvp ?? 0), 0);
+  const totalDescuentos = bs.reduce((acc, b) => acc + (b.total_descuento ?? 0), 0);
   const totalDominga = liqs.reduce((acc, l) => acc + (l.total_margen_dominga ?? 0), 0);
   const totalGastos = gs.reduce((acc, g) => acc + g.monto, 0);
   const utilidadNeta = totalDominga - totalGastos;
@@ -132,6 +133,13 @@ export default async function ReportesPage({ params }: { params: { id: string } 
             </>
           )}
         </div>
+
+        {totalDescuentos > 0 && (
+          <p className="mt-3 text-sm text-ink-muted">
+            Descuentos por promociones: <strong className="text-ink">{formatMoney(totalDescuentos)}</strong>{" "}
+            (ya restados de &quot;Total ventas&quot;; la comisión se calcula sobre lo cobrado).
+          </p>
+        )}
 
         {(totalVitrinaAqui > 0 || totalVendidoFuera > 0) && (
           <ul className="mt-3 text-sm text-ink-muted space-y-1">

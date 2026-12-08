@@ -4,10 +4,78 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { registrarError } from "@/lib/registro";
 import { esErrorDeRed, mensajeAmigable } from "@/lib/errores";
+import { aplicarPromociones, cargarPromos } from "@/lib/promociones";
 
-interface BoletaItem {
+export interface BoletaItem {
   producto_id: string;
   cantidad: number;
+  /** Descuento total de la línea por promoción, calculado en el celular */
+  descuento?: number;
+  promocion_id?: string | null;
+}
+
+const PROMOS_CAMBIARON =
+  "Las promociones cambiaron mientras armabas la venta. Revisa el total y confirma de nuevo.";
+
+type ClienteSupabase = ReturnType<typeof createClient>;
+
+/**
+ * Vuelve a calcular los descuentos con los datos de la base. Si no coinciden
+ * con los del celular, en una venta en vivo se avisa para que la vendedora vea
+ * el total correcto; en una venta que se guardó sin conexión se respeta lo que
+ * se cobró (el cliente ya pagó ese monto) y se deja constancia en el registro.
+ */
+async function validarDescuentos(
+  supabase: ClienteSupabase,
+  args: RegistrarBoletaArgs
+): Promise<{ items: BoletaItem[] } | { error: string }> {
+  const ids = args.items.map((i) => i.producto_id);
+  const { data: productos, error } = await supabase
+    .from("productos")
+    .select("id, pvp, expositor_id")
+    .in("id", ids);
+  // Si falla la lectura, el RPC igual valida stock y coherencia del descuento
+  if (error || !productos) return { items: args.items };
+
+  const porId = new Map(productos.map((p) => [p.id, p]));
+  const lineas = args.items.flatMap((i) => {
+    const p = porId.get(i.producto_id);
+    return p ? [{ productoId: p.id, expositorId: p.expositor_id, pvp: p.pvp, cantidad: i.cantidad }] : [];
+  });
+  const promos = await cargarPromos(supabase, Array.from(new Set(lineas.map((l) => l.expositorId))));
+  const fecha = args.fecha ? new Date(args.fecha) : new Date();
+  const calculado = aplicarPromociones(lineas, promos, fecha);
+  const porProducto = new Map(calculado.lineas.map((l) => [l.productoId, l]));
+
+  const centavos = (n: number | undefined) => Math.round((n ?? 0) * 100);
+  const coincide = args.items.every(
+    (i) => centavos(i.descuento) === centavos(porProducto.get(i.producto_id)?.descuento)
+  );
+  if (coincide) {
+    return {
+      items: args.items.map((i) => {
+        const l = porProducto.get(i.producto_id);
+        return {
+          producto_id: i.producto_id,
+          cantidad: i.cantidad,
+          descuento: l?.descuento ?? 0,
+          promocion_id: l && l.descuento > 0 ? l.promocionId : null,
+        };
+      }),
+    };
+  }
+
+  if (!args.fecha) return { error: PROMOS_CAMBIARON };
+
+  await registrarError("promociones al sincronizar", new Error("Descuento distinto al calculado"), {
+    eventoId: args.eventoId,
+    detalle: {
+      boletaId: args.id,
+      celular: args.items.map((i) => ({ producto: i.producto_id, descuento: i.descuento ?? 0 })),
+      servidor: calculado.lineas.map((l) => ({ producto: l.productoId, descuento: l.descuento })),
+    },
+  });
+  return { items: args.items };
 }
 
 export interface RegistrarBoletaArgs {
@@ -42,6 +110,9 @@ export async function registrarBoleta(args: RegistrarBoletaArgs): Promise<Result
 
   const supabase = createClient();
 
+  const validacion = await validarDescuentos(supabase, args);
+  if ("error" in validacion) return { error: validacion.error, reintentable: false };
+
   const { data, error } = await supabase.rpc("registrar_boleta", {
     p_evento_id: args.eventoId,
     p_metodo_pago: args.metodoPago,
@@ -52,7 +123,7 @@ export async function registrarBoleta(args: RegistrarBoletaArgs): Promise<Result
     p_cliente_email: args.clienteEmail,
     p_cliente_direccion: args.clienteDireccion,
     p_cliente_telefono: args.clienteTelefono,
-    p_items: args.items as unknown as import("@/lib/supabase/types").Json,
+    p_items: validacion.items as unknown as import("@/lib/supabase/types").Json,
     p_comprobante: args.comprobante?.slice(0, 60) ?? null,
     p_id: args.id ?? null,
     p_fecha: args.fecha ?? null,

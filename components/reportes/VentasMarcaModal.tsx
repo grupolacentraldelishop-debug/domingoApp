@@ -13,6 +13,7 @@ interface Props {
 export function VentasMarcaModal({ reporte, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { tieneIva, ventas, totalVentas } = reporte;
+  const conDescuento = totalVentas.descuento > 0;
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -59,14 +60,23 @@ export function VentasMarcaModal({ reporte, onClose }: Props) {
               </div>
               <p className="text-xs text-ink-muted mt-0.5">
                 {l.codigo && `${l.codigo} · `}
-                {l.cantidad} × {formatMoney(l.pvpUnitario)} = {formatMoney(l.totalPvp)}
+                {l.cantidad} × {formatMoney(l.pvpUnitario)}
+                {l.descuento > 0 && ` − ${formatMoney(l.descuento)} promo`} = {formatMoney(l.totalPvp)}
                 {tieneIva && ` · Base ${formatMoney(l.precioBase)} · IVA ${formatMoney(l.iva)}`}
               </p>
             </div>
           ))}
           <div className="px-5 py-3 bg-cream-100 space-y-1 tabular-nums">
+            {conDescuento && (
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Descuentos por promociones</span>
+                <span>−{formatMoney(totalVentas.descuento)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
-              <span className="text-ink-muted">Total PVP ({totalVentas.cantidad} piezas)</span>
+              <span className="text-ink-muted">
+                {conDescuento ? "Total cobrado" : "Total PVP"} ({totalVentas.cantidad} piezas)
+              </span>
               <span>{formatMoney(totalVentas.totalPvp)}</span>
             </div>
             {tieneIva && (
@@ -96,7 +106,8 @@ export function VentasMarcaModal({ reporte, onClose }: Props) {
                 <th className={th}>Código</th>
                 <th className={th}>Producto</th>
                 <th className={cn(th, num)}>PVP unit.</th>
-                <th className={cn(th, num)}>Total PVP</th>
+                {conDescuento && <th className={cn(th, num)}>Descuento</th>}
+                <th className={cn(th, num)}>{conDescuento ? "Total cobrado" : "Total PVP"}</th>
                 {tieneIva && (
                   <>
                     <th className={cn(th, num)}>Base sin IVA</th>
@@ -113,6 +124,9 @@ export function VentasMarcaModal({ reporte, onClose }: Props) {
                   <td className={cn(td, "text-ink-muted")}>{l.codigo}</td>
                   <td className={cn(td, "whitespace-normal min-w-[10rem]")}>{l.descripcion}</td>
                   <td className={cn(td, num)}>{formatMoney(l.pvpUnitario)}</td>
+                  {conDescuento && (
+                    <td className={cn(td, num)}>{l.descuento > 0 ? `−${formatMoney(l.descuento)}` : "—"}</td>
+                  )}
                   <td className={cn(td, num)}>{formatMoney(l.totalPvp)}</td>
                   {tieneIva && (
                     <>
@@ -131,6 +145,7 @@ export function VentasMarcaModal({ reporte, onClose }: Props) {
                   Total
                 </td>
                 <td className={td} />
+                {conDescuento && <td className={cn(td, num)}>−{formatMoney(totalVentas.descuento)}</td>}
                 <td className={cn(td, num)}>{formatMoney(totalVentas.totalPvp)}</td>
                 {tieneIva && (
                   <>

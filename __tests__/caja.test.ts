@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cuadre, diaLocal, resumenDia, textoDiferencia, type BoletaCaja } from "@/lib/caja";
+import { cuadre, diaLocal, resumenDia, resumenMarcasDia, textoDiferencia, type BoletaCaja } from "@/lib/caja";
 
 describe("diaLocal", () => {
   test("usa la hora de Ecuador (UTC-5)", () => {
@@ -61,5 +61,35 @@ describe("cuadre", () => {
     expect(textoDiferencia(0)).toBe("Cuadra");
     expect(textoDiferencia(2)).toBe("Sobra");
     expect(textoDiferencia(-2)).toBe("Falta");
+  });
+});
+
+describe("resumenMarcasDia", () => {
+  const base = {
+    expositor_id: "m1",
+    marca: "Gorki",
+    pvp: 20,
+    descuento: 0,
+    margen_marca: 14,
+    margen_dominga: 6,
+    fecha: "2026-12-07T20:00:00Z",
+    estado: "activa",
+  };
+
+  test("agrupa por marca, suma descuentos y deja fuera anuladas y otros días", () => {
+    const r = resumenMarcasDia(
+      [
+        base,
+        { ...base, pvp: 30, descuento: 10, margen_marca: 21, margen_dominga: 9 },
+        { ...base, estado: "anulada" },
+        { ...base, fecha: "2026-12-06T20:00:00Z" },
+        { ...base, expositor_id: "m2", marca: "Tulip", pvp: 5, margen_marca: 3.5, margen_dominga: 1.5 },
+      ],
+      "2026-12-07"
+    );
+    expect(r).toEqual([
+      { expositorId: "m1", marca: "Gorki", vendido: 50, descuento: 10, marcaTotal: 35, dominga: 15 },
+      { expositorId: "m2", marca: "Tulip", vendido: 5, descuento: 0, marcaTotal: 3.5, dominga: 1.5 },
+    ]);
   });
 });
