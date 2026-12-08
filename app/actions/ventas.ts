@@ -45,11 +45,28 @@ export async function registrarBoleta(args: RegistrarBoletaArgs) {
   return { success: true, boletaId: data as string };
 }
 
-export async function anularBoleta(boletaId: string, eventoId: string) {
+export async function anularBoleta(boletaId: string, eventoId: string, motivo: string) {
+  const motivoLimpio = motivo.trim();
+  if (motivoLimpio.length < 3) return { error: "Escribe el motivo de la anulación." };
+  if (motivoLimpio.length > 300) return { error: "El motivo es muy largo (máximo 300 caracteres)." };
+
   const supabase = createClient();
-  const { error } = await supabase.rpc("anular_boleta", { p_boleta_id: boletaId });
-  if (error) return { error: error.message };
+  const { error } = await supabase.rpc("anular_boleta", {
+    p_boleta_id: boletaId,
+    p_motivo: motivoLimpio,
+  });
+  if (error) {
+    if (error.message.includes("ya anulada")) {
+      return { error: "Esta boleta ya fue anulada. Recarga la página para ver el cambio." };
+    }
+    if (error.message.includes("Sin permisos")) {
+      return { error: "Tu cuenta no tiene permiso para anular boletas en este espacio." };
+    }
+    return { error: "No se pudo anular la boleta. Revisa tu conexión e intenta otra vez." };
+  }
   revalidatePath(`/eventos/${eventoId}/ventas`);
+  revalidatePath(`/eventos/${eventoId}/ventas/anuladas`);
+  revalidatePath(`/eventos/${eventoId}/reportes`);
   revalidatePath(`/eventos/${eventoId}`);
   return { success: true };
 }

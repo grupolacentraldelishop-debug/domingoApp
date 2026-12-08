@@ -1,20 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, AlertTriangle } from "lucide-react";
-import { Tables } from "@/lib/supabase/types";
+import { X, AlertTriangle, Ban } from "lucide-react";
 import { anularBoleta } from "@/app/actions/ventas";
-import { formatMoney, formatDate, cn } from "@/lib/utils";
+import { MOTIVOS_ANULACION, type BoletaConDetalle, type VentaBoleta } from "@/lib/boletas";
+import { formatMoney, formatDateTime, cn } from "@/lib/utils";
 
-type Venta = Pick<
-  Tables<"ventas">,
-  "id" | "descripcion" | "cantidad" | "pvp_unitario" | "pvp" | "margen_marca" | "margen_dominga" | "expositor_id"
->;
-
-type Boleta = Tables<"boletas"> & {
-  profile_nombre: string | null;
-  ventas: Venta[];
-};
+type Boleta = BoletaConDetalle;
+type Venta = VentaBoleta;
 
 const METODO_LABEL: Record<string, string> = {
   efectivo: "Efectivo",
@@ -34,6 +27,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
   const [confirmando, setConfirmando] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -46,7 +40,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
   async function handleAnular() {
     setLoading(true);
     setError(null);
-    const result = await anularBoleta(boleta.id, eventoId);
+    const result = await anularBoleta(boleta.id, eventoId, motivo);
     setLoading(false);
     if (result.error) {
       setError(result.error);
@@ -56,6 +50,8 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
   }
 
   const anulada = boleta.estado === "anulada";
+  const unidades = boleta.ventas.reduce((n, v) => n + v.cantidad, 0);
+  const motivoValido = motivo.trim().length >= 3;
 
   // Agrupar ventas por expositor
   const porExpositor = boleta.ventas.reduce<Record<string, Venta[]>>((acc, v) => {
@@ -67,6 +63,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
     <dialog
       ref={dialogRef}
       onClick={handleBackdrop}
+      onClose={onClose}
       aria-labelledby="boleta-detalle-titulo"
       className="modal max-w-lg"
     >
@@ -93,11 +90,28 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
         </div>
 
         <div className="px-5 py-4 space-y-4 flex-1 overflow-y-auto">
+          {anulada && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm space-y-1">
+              <p className="flex items-center gap-2 font-medium text-red-800">
+                <Ban className="w-4 h-4 shrink-0" aria-hidden />
+                Venta anulada
+              </p>
+              <p className="text-ink">
+                {boleta.anulada_at ? formatDateTime(boleta.anulada_at) : "Fecha no registrada"}
+                {boleta.anulada_por_nombre && <> · por {boleta.anulada_por_nombre}</>}
+              </p>
+              <p className="text-ink">
+                <span className="text-ink-muted">Motivo: </span>
+                {boleta.motivo_anulacion ?? "Sin motivo registrado"}
+              </p>
+            </div>
+          )}
+
           {/* Info general */}
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div>
               <p className="text-xs text-ink-subtle">Fecha</p>
-              <p className="font-medium">{formatDate(boleta.fecha)}</p>
+              <p className="font-medium">{formatDateTime(boleta.fecha)}</p>
             </div>
             <div>
               <p className="text-xs text-ink-subtle">Método de pago</p>
@@ -190,24 +204,64 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
                 </button>
               ) : (
                 <div className="bg-red-50 rounded-lg px-4 py-3 space-y-3">
-                  <div className="flex gap-2 text-sm text-red-700">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <p>¿Anular esta boleta? El stock de los productos se restaurará. Esta acción no se puede deshacer.</p>
+                  <div className="flex gap-2 text-sm text-red-800">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+                    <p>
+                      Se anulará la venta de {formatMoney(boleta.total_pvp)} y{" "}
+                      {unidades === 1 ? "1 unidad vuelve" : `${unidades} unidades vuelven`} al stock.
+                      No se puede deshacer.
+                    </p>
                   </div>
-                  {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium text-ink mb-1">Motivo de la anulación</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {MOTIVOS_ANULACION.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setMotivo(m)}
+                          aria-pressed={motivo === m}
+                          className={cn(
+                            "min-h-touch px-3 rounded-full border text-sm transition-colors",
+                            motivo === m
+                              ? "border-rose-700 bg-rose-700 text-white"
+                              : "border-line-strong bg-surface text-ink hover:bg-cream-50"
+                          )}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    <label htmlFor="motivo-anulacion" className="sr-only">
+                      Motivo de la anulación
+                    </label>
+                    <textarea
+                      id="motivo-anulacion"
+                      value={motivo}
+                      onChange={(e) => setMotivo(e.target.value)}
+                      maxLength={300}
+                      rows={2}
+                      placeholder="Elige uno o escribe el motivo"
+                      className="input resize-none"
+                      required
+                    />
+                  </fieldset>
+
+                  {error && <p className="text-sm text-red-800" role="alert">{error}</p>}
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={handleAnular}
-                      disabled={loading}
+                      disabled={loading || !motivoValido}
                       className={cn(
                         "btn bg-red-700 text-white hover:bg-red-800",
-                        loading && "opacity-60 cursor-not-allowed"
+                        (loading || !motivoValido) && "opacity-60 cursor-not-allowed"
                       )}
                     >
                       {loading ? "Anulando…" : "Confirmar anulación"}
                     </button>
                     <button
-                      onClick={() => { setConfirmando(false); setError(null); }}
+                      onClick={() => { setConfirmando(false); setError(null); setMotivo(""); }}
                       disabled={loading}
                       className="btn-secondary"
                     >

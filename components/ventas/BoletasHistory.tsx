@@ -2,19 +2,9 @@
 
 import { useState } from "react";
 import { Receipt } from "lucide-react";
-import { Tables } from "@/lib/supabase/types";
-import { formatMoney, formatDate, cn } from "@/lib/utils";
+import type { BoletaConDetalle as Boleta } from "@/lib/boletas";
+import { formatMoney, formatDateTime, cn } from "@/lib/utils";
 import { BoletaDetalleModal } from "./BoletaDetalleModal";
-
-type Venta = Pick<
-  Tables<"ventas">,
-  "id" | "descripcion" | "cantidad" | "pvp_unitario" | "pvp" | "margen_marca" | "margen_dominga" | "expositor_id"
->;
-
-type Boleta = Tables<"boletas"> & {
-  profile_nombre: string | null;
-  ventas: Venta[];
-};
 
 const METODO_LABEL: Record<string, string> = {
   efectivo: "Efectivo",
@@ -26,16 +16,22 @@ interface Props {
   boletas: Boleta[];
   expositorMap: Map<string, string>;
   eventoId: string;
+  emptyMessage?: string;
 }
 
-export function BoletasHistory({ boletas, expositorMap, eventoId }: Props) {
+export function BoletasHistory({
+  boletas,
+  expositorMap,
+  eventoId,
+  emptyMessage = "Aún no hay ventas registradas.",
+}: Props) {
   const [selected, setSelected] = useState<Boleta | null>(null);
 
   if (boletas.length === 0) {
     return (
       <div className="text-center py-8 text-ink-muted">
         <Receipt className="w-8 h-8 mx-auto mb-2 text-ink-subtle" aria-hidden />
-        <p className="text-sm">Aún no hay ventas registradas.</p>
+        <p className="text-sm">{emptyMessage}</p>
       </div>
     );
   }
@@ -77,12 +73,18 @@ export function BoletasHistory({ boletas, expositorMap, eventoId }: Props) {
                   {b.cliente !== "Consumidor final" ? b.cliente : "Consumidor final"} ·{" "}
                   {b.profile_nombre ?? "—"}
                 </p>
+                {anulada && (
+                  <p className="text-xs text-red-800 mt-0.5 line-clamp-2">
+                    Motivo: {b.motivo_anulacion ?? "sin motivo registrado"}
+                    {b.anulada_por_nombre && <> · {b.anulada_por_nombre}</>}
+                  </p>
+                )}
               </div>
               <div className="text-right shrink-0">
                 <p className={cn("font-semibold", anulada && "line-through text-ink-muted")}>
                   {formatMoney(b.total_pvp)}
                 </p>
-                <p className="text-xs text-ink-subtle">{formatDate(b.fecha)}</p>
+                <p className="text-xs text-ink-subtle">{formatDateTime(b.fecha)}</p>
               </div>
             </button>
           );

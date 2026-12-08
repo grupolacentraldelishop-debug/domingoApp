@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, ImageOff, Loader2 } from "lucide-react";
+import { X, ImageOff, Loader2, ArrowRight } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, cn } from "@/lib/utils";
@@ -14,6 +14,14 @@ type VentaProducto = {
   cantidad: number;
   pvp_unitario: number;
   boletas: { fecha: string; estado: string; metodo_pago: string };
+};
+
+type CambioPrecio = {
+  id: string;
+  pvp_anterior: number;
+  pvp_nuevo: number;
+  cambiado_at: string;
+  profiles: { nombre: string } | null;
 };
 
 type PrecioVendido = { pvp: number; unidades: number; desde: string; hasta: string };
@@ -30,6 +38,8 @@ function fechaHora(iso: string) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "America/Guayaquil",
   }).format(new Date(iso));
 }
 
@@ -64,6 +74,8 @@ export function ProductoDetalleModal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [ventas, setVentas] = useState<VentaProducto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cambios, setCambios] = useState<CambioPrecio[] | null>(null);
+  const [errorCambios, setErrorCambios] = useState(false);
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -81,6 +93,24 @@ export function ProductoDetalleModal({
         if (cancelado) return;
         if (error) setError("No se pudieron cargar las ventas de este producto.");
         else setVentas((data ?? []) as unknown as VentaProducto[]);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [producto.id]);
+
+  useEffect(() => {
+    let cancelado = false;
+    createClient()
+      .from("producto_precios")
+      .select("id, pvp_anterior, pvp_nuevo, cambiado_at, profiles(nombre)")
+      .eq("producto_id", producto.id)
+      .order("cambiado_at", { ascending: false })
+      .limit(20)
+      .then(({ data, error }) => {
+        if (cancelado) return;
+        if (error) setErrorCambios(true);
+        else setCambios(data ?? []);
       });
     return () => {
       cancelado = true;
@@ -166,6 +196,37 @@ export function ProductoDetalleModal({
               </dl>
             </section>
           )}
+
+          <section aria-labelledby="cambios-titulo">
+            <h3 id="cambios-titulo" className="text-sm font-sans font-semibold mb-2">
+              Cambios de precio
+            </h3>
+            {cambios === null && !errorCambios && <Cargando />}
+            {errorCambios && (
+              <p className="alert-error" role="alert">No se pudo cargar el historial de precios.</p>
+            )}
+            {cambios !== null && cambios.length === 0 && (
+              <p className="text-sm text-ink-muted">
+                El precio no ha cambiado desde que se empezó a registrar.
+              </p>
+            )}
+            {cambios !== null && cambios.length > 0 && (
+              <ul className="text-sm divide-y divide-line border-y border-line">
+                {cambios.map((c) => (
+                  <li key={c.id} className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 py-2">
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <span className="text-ink-muted line-through">{formatMoney(c.pvp_anterior)}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-ink-subtle" aria-label="cambió a" />
+                      <span className="font-medium">{formatMoney(c.pvp_nuevo)}</span>
+                    </span>
+                    <span className="text-ink-muted text-right">
+                      {fechaHora(c.cambiado_at)} · {c.profiles?.nombre ?? "—"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <section aria-labelledby="precios-titulo">
             <h3 id="precios-titulo" className="text-sm font-sans font-semibold mb-2">
