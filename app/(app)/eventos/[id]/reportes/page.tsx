@@ -4,10 +4,13 @@ import { GastosPanel } from "@/components/reportes/GastosPanel";
 import { LiquidacionCard } from "@/components/reportes/LiquidacionCard";
 import { ExportCSV } from "@/components/reportes/ExportCSV";
 import { construirReporteMarca } from "@/lib/reporte-marca";
-import { Views } from "@/lib/supabase/types";
+import { Tables, Views } from "@/lib/supabase/types";
+import { getPerfil } from "@/lib/perfil";
 
 export default async function ReportesPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
+  const perfil = await getPerfil();
+  const esAdmin = perfil?.rol === "admin";
 
   const [
     { data: liquidaciones },
@@ -17,17 +20,21 @@ export default async function ReportesPage({ params }: { params: { id: string } 
     { data: evento },
     { data: ventas },
     { data: productos },
+    { data: vitrinaVendidaAqui },
+    { data: vendidoEnEventos },
   ] = await Promise.all([
     supabase
       .from("liquidacion_marca")
       .select("*")
       .eq("evento_id", params.id)
       .order("nombre"),
-    supabase
-      .from("gastos")
-      .select("*")
-      .eq("evento_id", params.id)
-      .order("fecha", { ascending: false }),
+    esAdmin
+      ? supabase
+          .from("gastos")
+          .select("*")
+          .eq("evento_id", params.id)
+          .order("fecha", { ascending: false })
+      : Promise.resolve({ data: [] as Tables<"gastos">[] }),
     supabase
       .from("boletas")
       .select("id, total_pvp, total_dominga, metodo_pago, fecha")
@@ -38,19 +45,40 @@ export default async function ReportesPage({ params }: { params: { id: string } 
       .select("*")
       .eq("evento_id", params.id)
       .order("fecha", { ascending: false }),
-    supabase.from("eventos").select("nombre").eq("id", params.id).single(),
+    supabase.from("eventos").select("nombre, tipo").eq("id", params.id).single(),
+    // Por marca del espacio (no por lugar de venta): así la liquidación de una marca
+    // de la Vitrina incluye lo que se vendió de ella en los eventos.
     supabase
       .from("ventas")
       .select(
-        "expositor_id, producto_id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, productos(codigo), boletas!inner(estado)"
+        "expositor_id, producto_id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, productos(codigo), boletas!inner(estado), expositores!inner(evento_id)"
       )
-      .eq("evento_id", params.id)
+      .eq("expositores.evento_id", params.id)
       .eq("boletas.estado", "activa"),
     supabase
       .from("productos")
       .select("expositor_id, codigo, descripcion, cantidad, vendidos, expositores!inner(evento_id)")
       .eq("expositores.evento_id", params.id),
+    // Productos de la Vitrina vendidos en este espacio (se liquidan en la Vitrina)
+    supabase
+      .from("ventas")
+      .select("pvp, boletas!inner(estado), expositores!inner(evento_id)")
+      .eq("evento_id", params.id)
+      .neq("expositores.evento_id", params.id)
+      .eq("boletas.estado", "activa"),
+    // Productos de este espacio vendidos en otros espacios (p. ej. Vitrina vendida en eventos)
+    supabase
+      .from("ventas")
+      .select("pvp, boletas!inner(estado), expositores!inner(evento_id)")
+      .neq("evento_id", params.id)
+      .eq("expositores.evento_id", params.id)
+      .eq("boletas.estado", "activa"),
   ]);
+
+  const sumaPvp = (rows: { pvp: number }[] | null) =>
+    Math.round((rows ?? []).reduce((acc, r) => acc + r.pvp, 0) * 100) / 100;
+  const totalVitrinaAqui = sumaPvp(vitrinaVendidaAqui);
+  const totalVendidoFuera = sumaPvp(vendidoEnEventos);
 
   const reportePorMarca = (liq: Views<"liquidacion_marca">) =>
     construirReporteMarca(
@@ -92,14 +120,35 @@ export default async function ReportesPage({ params }: { params: { id: string } 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <StatCard label="Total ventas" value={formatMoney(totalVentas)} />
           <StatCard label="Ingresos Dominga" value={formatMoney(totalDominga)} highlight />
-          <StatCard label="Total gastos" value={formatMoney(totalGastos)} />
-          <StatCard
-            label="Utilidad neta"
-            value={formatMoney(utilidadNeta)}
-            highlight={utilidadNeta > 0}
-            negative={utilidadNeta < 0}
-          />
+          {esAdmin && (
+            <>
+              <StatCard label="Total gastos" value={formatMoney(totalGastos)} />
+              <StatCard
+                label="Utilidad neta"
+                value={formatMoney(utilidadNeta)}
+                highlight={utilidadNeta > 0}
+                negative={utilidadNeta < 0}
+              />
+            </>
+          )}
         </div>
+
+        {(totalVitrinaAqui > 0 || totalVendidoFuera > 0) && (
+          <ul className="mt-3 text-sm text-ink-muted space-y-1">
+            {totalVitrinaAqui > 0 && (
+              <li>
+                &quot;Total ventas&quot; incluye <strong className="text-ink">{formatMoney(totalVitrinaAqui)}</strong> en
+                productos de la Vitrina; esas marcas se liquidan en la Vitrina.
+              </li>
+            )}
+            {totalVendidoFuera > 0 && (
+              <li>
+                Las liquidaciones incluyen <strong className="text-ink">{formatMoney(totalVendidoFuera)}</strong> vendidos
+                en eventos, que no aparecen en &quot;Total ventas&quot; de este espacio.
+              </li>
+            )}
+          </ul>
+        )}
 
         {Object.keys(ventasPorMetodo).length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -112,19 +161,20 @@ export default async function ReportesPage({ params }: { params: { id: string } 
         )}
       </section>
 
-      {/* Gastos */}
-      <section>
-        <h2 className="text-lg mb-3">Gastos</h2>
-        <div className="max-w-lg">
-          <GastosPanel eventoId={params.id} gastos={gs} />
-        </div>
-      </section>
+      {esAdmin && (
+        <section>
+          <h2 className="text-lg mb-3">Gastos</h2>
+          <div className="max-w-lg">
+            <GastosPanel eventoId={params.id} gastos={gs} />
+          </div>
+        </section>
+      )}
 
       {/* Liquidación por marca */}
       <section>
         <h2 className="text-lg mb-3">Liquidación por marca</h2>
         {liqs.length === 0 ? (
-          <p className="text-sm text-ink-muted">Sin marcas en este evento.</p>
+          <p className="text-sm text-ink-muted">Sin marcas en este espacio.</p>
         ) : (
           <div className="grid sm:grid-cols-2 gap-4">
             {liqs.map((liq) => (

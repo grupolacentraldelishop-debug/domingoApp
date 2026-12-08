@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui/Header";
 import { EventoSelector } from "@/components/ui/EventoSelector";
 import { EventoNav } from "@/components/ui/EventoNav";
+import { getPerfil } from "@/lib/perfil";
 
 export default async function EventoLayout({
   children,
@@ -12,33 +13,29 @@ export default async function EventoLayout({
   params: { id: string };
 }) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const [{ data: profile }, { data: evento }, { data: eventos }] = await Promise.all([
-    supabase.from("profiles").select("nombre").eq("id", user.id).single(),
+  const [perfil, { data: eventos }] = await Promise.all([
+    getPerfil(),
     supabase
       .from("eventos")
-      .select("id, nombre")
-      .eq("id", params.id)
-      .single(),
-    supabase
-      .from("eventos")
-      .select("id, nombre")
+      .select("id, nombre, tipo")
       .order("fecha_inicio", { ascending: false }),
   ]);
 
+  const evento = (eventos ?? []).find((e) => e.id === params.id);
   if (!evento) notFound();
 
   return (
     <>
       <Header
-        userName={profile?.nombre ?? "Usuario"}
         rightSlot={
-          <EventoSelector eventos={eventos ?? []} activeId={evento.id} />
+          <EventoSelector
+            eventos={eventos ?? []}
+            activeId={evento.id}
+            puedeCrear={perfil?.rol === "admin"}
+          />
         }
       />
-      <EventoNav eventoId={evento.id} />
+      <EventoNav eventoId={evento.id} esAdmin={perfil?.rol === "admin"} />
       {children}
     </>
   );

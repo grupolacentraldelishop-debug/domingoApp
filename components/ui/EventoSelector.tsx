@@ -5,14 +5,16 @@ import Link from "next/link";
 import { ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type EventoOpt = { id: string; nombre: string };
+type EventoOpt = { id: string; nombre: string; tipo: string };
 
 export function EventoSelector({
   eventos,
   activeId,
+  puedeCrear,
 }: {
   eventos: EventoOpt[];
   activeId: string;
+  puedeCrear: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function EventoSelector({
         aria-haspopup="true"
         className="inline-flex items-center gap-1.5 min-h-touch px-3 rounded border border-line-strong bg-white text-sm hover:bg-cream-100 max-w-full sm:max-w-xs"
       >
-        <span className="truncate">{active?.nombre ?? "Selecciona evento"}</span>
+        <span className="truncate">{active?.nombre ?? "Selecciona un espacio"}</span>
         <ChevronDown className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden />
       </button>
       {open && (
@@ -56,18 +58,23 @@ export function EventoSelector({
                 e.id === activeId && "bg-cream-100 font-medium"
               )}
             >
-              {e.nombre}
+              <span className="flex-1 min-w-0 truncate">{e.nombre}</span>
+              {e.tipo === "vitrina" && (
+                <span className="ml-2 text-xs text-rose-700 font-medium shrink-0">Vitrina</span>
+              )}
             </Link>
           ))}
           <div className="border-t border-line mt-1 pt-1">
-            <Link
-              href="/eventos/nuevo"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-1.5 min-h-touch px-3 text-sm text-rose-700 hover:bg-cream-100"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Nuevo evento
-            </Link>
+            {puedeCrear && (
+              <Link
+                href="/eventos/nuevo"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-1.5 min-h-touch px-3 text-sm text-rose-700 hover:bg-cream-100"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Nuevo espacio
+              </Link>
+            )}
             <Link
               href="/eventos"
               onClick={() => setOpen(false)}

@@ -1,8 +1,12 @@
+import { redirect } from "next/navigation";
+import { getPerfil } from "@/lib/perfil";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 import { ExpositoresClient } from "@/components/expositores/ExpositoresClient";
 
 export default async function ExpositoresPage({ params }: { params: { id: string } }) {
+  const perfil = await getPerfil();
+  if (perfil?.rol !== "admin") redirect(`/eventos/${params.id}/ventas`);
   const supabase = createClient();
 
   const { data: expositores } = await supabase
