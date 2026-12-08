@@ -13,7 +13,14 @@ interface Props {
   rows: FacturacionRow[];
 }
 
-type Item = { descripcion?: string; cantidad?: number; pvp?: number };
+// Forma de cada ítem en la vista ventas_con_datos_facturacion
+type Item = {
+  descripcion?: string;
+  cantidad?: number;
+  pvp_unitario?: number;
+  subtotal?: number;
+  descuento?: number;
+};
 
 function itemsDe(r: FacturacionRow): Item[] {
   return Array.isArray(r.items) ? (r.items as Item[]) : [];
@@ -43,15 +50,22 @@ export function ExportCSV({ rows }: Props) {
         ...rows.map((r) => [...datos(r), r.total_pvp ?? 0]),
       ];
       const detalle: Celda[][] = [
-        [...encabezado, "Producto", "Cantidad", "Total"],
+        [...encabezado, "Producto", "Cantidad", "Precio unitario", "Descuento", "Total"],
         ...rows.flatMap((r) =>
-          itemsDe(r).map((i) => [...datos(r), i.descripcion ?? "", i.cantidad ?? 0, i.pvp ?? 0])
+          itemsDe(r).map((i) => [
+            ...datos(r),
+            i.descripcion ?? "",
+            i.cantidad ?? 0,
+            i.pvp_unitario ?? 0,
+            i.descuento ?? 0,
+            i.subtotal ?? 0,
+          ])
         ),
       ];
       const anchos = [10, 20, 16, 26, 26, 28, 14, 14];
       await descargarExcel(`ventas-facturacion-${new Date().toISOString().slice(0, 10)}.xlsx`, [
         { nombre: "Boletas", filas: boletas, anchos: [...anchos, 10] },
-        { nombre: "Detalle", filas: detalle, anchos: [...anchos, 32, 9, 10] },
+        { nombre: "Detalle", filas: detalle, anchos: [...anchos, 32, 9, 14, 11, 10] },
       ]);
     } catch {
       setError("No se pudo generar el archivo. Intenta de nuevo.");
@@ -75,12 +89,12 @@ export function ExportCSV({ rows }: Props) {
     ];
 
     const lines = rows.map((r) => {
-      const items =
-        Array.isArray(r.items)
-          ? (r.items as Array<{ descripcion?: string; cantidad?: number; pvp?: number }>)
-              .map((i) => `${i.cantidad}x ${i.descripcion} $${i.pvp}`)
-              .join(" | ")
-          : "";
+      const items = itemsDe(r)
+        .map((i) => {
+          const desc = i.descuento ? ` (desc. $${i.descuento})` : "";
+          return `${i.cantidad ?? 0}x ${i.descripcion ?? ""} $${i.subtotal ?? 0}${desc}`;
+        })
+        .join(" | ");
       return [
         r.boleta_id ?? "",
         r.fecha ?? "",

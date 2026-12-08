@@ -39,8 +39,27 @@ export function LiquidacionCard({
       </div>
 
       <div className="grid grid-cols-2 gap-y-1.5 text-sm">
-        <div className="flex justify-between col-span-2 py-1 border-t border-line">
-          <span className="text-ink-muted">Total ventas (PVP)</span>
+        {(liq.total_descuento ?? 0) > 0 && (
+          <>
+            <div className="flex justify-between col-span-2 pt-1 border-t border-line">
+              <span className="text-ink-muted">Precio normal</span>
+              <span>{formatMoney((liq.total_ventas ?? 0) + (liq.total_descuento ?? 0))}</span>
+            </div>
+            <div className="flex justify-between col-span-2">
+              <span className="text-ink-muted">Descuentos por promociones</span>
+              <span className="text-rose-800">−{formatMoney(liq.total_descuento)}</span>
+            </div>
+          </>
+        )}
+        <div
+          className={cn(
+            "flex justify-between col-span-2",
+            (liq.total_descuento ?? 0) > 0 ? "" : "py-1 border-t border-line"
+          )}
+        >
+          <span className="text-ink-muted">
+            {(liq.total_descuento ?? 0) > 0 ? "Total vendido (cobrado)" : "Total ventas (PVP)"}
+          </span>
           <span className="font-medium">{formatMoney(liq.total_ventas)}</span>
         </div>
         <div className="flex justify-between col-span-2">

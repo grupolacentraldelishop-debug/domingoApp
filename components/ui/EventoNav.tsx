@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Tag, Package, ShoppingBag, Wallet, BarChart3 } from "lucide-react";
 
+// Subpáginas que cuelgan de otra sección (Promociones se abre desde Marcas)
+const TAMBIEN: Record<string, string[]> = { expositores: ["promociones"] };
+
 const ITEMS = [
   { href: "expositores", label: "Marcas", icon: Tag, soloAdmin: true },
   { href: "inventario", label: "Inventario", icon: Package, soloAdmin: true },
@@ -23,7 +26,9 @@ export function EventoNav({ eventoId, esAdmin }: { eventoId: string; esAdmin: bo
       <div className={cn("max-w-5xl mx-auto grid", COLS[items.length] ?? "grid-cols-3")}>
         {items.map(({ href, label, icon: Icon }) => {
           const path = `/eventos/${eventoId}/${href}`;
-          const active = pathname.startsWith(path);
+          const active =
+            pathname.startsWith(path) ||
+            (TAMBIEN[href] ?? []).some((h) => pathname.startsWith(`/eventos/${eventoId}/${h}`));
           return (
             <Link
               key={href}

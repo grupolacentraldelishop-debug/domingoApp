@@ -5,7 +5,16 @@ import { createClient } from "@/lib/supabase/server";
 import { CierreCaja, type CierreGuardado } from "@/components/caja/CierreCaja";
 import { DescargasCaja } from "@/components/caja/DescargasCaja";
 import { TransferenciaVerificacion } from "@/components/ventas/TransferenciaVerificacion";
-import { METODOS, METODO_LABEL, ZONA, diaLocal, etiquetaDia, resumenDia } from "@/lib/caja";
+import {
+  METODOS,
+  METODO_LABEL,
+  ZONA,
+  diaLocal,
+  etiquetaDia,
+  resumenDia,
+  resumenMarcasDia,
+  type VentaCaja,
+} from "@/lib/caja";
 import { cn, formatMoney } from "@/lib/utils";
 
 type Nombre = { nombre: string } | null;
@@ -28,7 +37,7 @@ export default async function CajaPage({
 }) {
   const supabase = createClient();
 
-  const [{ data: espacio }, { data: boletasRaw, error }, { data: cierresRaw }] = await Promise.all([
+  const [{ data: espacio }, { data: boletasRaw, error }, { data: cierresRaw }, { data: ventasRaw }] = await Promise.all([
     supabase.from("eventos").select("nombre, tipo, fecha_inicio, fecha_fin").eq("id", params.id).single(),
     supabase
       .from("boletas")
@@ -38,6 +47,13 @@ export default async function CajaPage({
       .eq("evento_id", params.id)
       .order("fecha", { ascending: true }),
     supabase.from("cierres_caja").select("*, profiles(nombre)").eq("evento_id", params.id).order("dia"),
+    // Lo vendido en este espacio, incluidas las marcas de la Vitrina vendidas aquí
+    supabase
+      .from("ventas")
+      .select(
+        "expositor_id, pvp, descuento, margen_marca, margen_dominga, boletas!inner(fecha, estado), expositores!inner(nombre, eventos!inner(tipo))"
+      )
+      .eq("evento_id", params.id),
   ]);
 
   if (!espacio) notFound();
@@ -51,6 +67,29 @@ export default async function CajaPage({
       dia: diaLocal(b.fecha),
     };
   });
+
+  type VentaRaw = {
+    expositor_id: string;
+    pvp: number;
+    descuento: number;
+    margen_marca: number;
+    margen_dominga: number;
+    boletas: { fecha: string; estado: string };
+    expositores: { nombre: string; eventos: { tipo: string } };
+  };
+  const ventas: VentaCaja[] = ((ventasRaw ?? []) as unknown as VentaRaw[]).map((v) => ({
+    expositor_id: v.expositor_id,
+    marca:
+      v.expositores.eventos.tipo === "vitrina" && espacio?.tipo !== "vitrina"
+        ? `${v.expositores.nombre} · Vitrina`
+        : v.expositores.nombre,
+    pvp: v.pvp,
+    descuento: v.descuento,
+    margen_marca: v.margen_marca,
+    margen_dominga: v.margen_dominga,
+    fecha: v.boletas.fecha,
+    estado: v.boletas.estado,
+  }));
 
   const cierres = (cierresRaw ?? []).map((c) => {
     const { profiles, ...rest } = c as typeof c & { profiles: Nombre };
@@ -150,6 +189,7 @@ export default async function CajaPage({
             eventoId={params.id}
             dia={dia}
             boletas={boletas}
+            ventas={ventas}
             cierre={cierres.find((c) => c.dia === dia) ?? null}
           />
 
@@ -191,14 +231,18 @@ function ContenidoDia({
   eventoId,
   dia,
   boletas,
+  ventas,
   cierre,
 }: {
   eventoId: string;
   dia: string;
   boletas: BoletaDia[];
+  ventas: VentaCaja[];
   cierre: CierreGuardado | null;
 }) {
   const r = resumenDia(boletas, dia);
+  const marcas = resumenMarcasDia(ventas, dia);
+  const descuentoDia = marcas.reduce((s, m) => s + m.descuento, 0);
   const transferenciasDia = boletas.filter(
     (b) => b.dia === dia && b.metodo_pago === "transferencia" && b.estado === "activa"
   );
@@ -244,6 +288,33 @@ function ContenidoDia({
                     </span>
                   </span>
                   <span className="tabular-nums font-medium">{formatMoney(v.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {marcas.length > 0 && (
+          <div>
+            <h3 className="text-sm font-sans font-semibold mb-1">Por marca</h3>
+            {descuentoDia > 0 && (
+              <p className="text-xs text-ink-muted mb-1">
+                Descuentos por promociones del día: −{formatMoney(descuentoDia)} (ya restados del total).
+              </p>
+            )}
+            <ul className="text-sm divide-y divide-line border-y border-line">
+              {marcas.map((m) => (
+                <li key={m.expositorId} className="py-2">
+                  <div className="flex justify-between gap-3">
+                    <span className="font-medium min-w-0 break-words">{m.marca}</span>
+                    <span className="tabular-nums font-medium shrink-0">{formatMoney(m.vendido)}</span>
+                  </div>
+                  <p className="text-xs text-ink-muted tabular-nums mt-0.5">
+                    Marca {formatMoney(m.marcaTotal)} · Dominga {formatMoney(m.dominga)}
+                    {m.descuento > 0 && (
+                      <span className="text-rose-800"> · Descuentos −{formatMoney(m.descuento)}</span>
+                    )}
+                  </p>
                 </li>
               ))}
             </ul>

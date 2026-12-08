@@ -5,6 +5,8 @@ import { X, ImageOff, Loader2, ArrowRight } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, cn } from "@/lib/utils";
+import { PromoTag } from "@/components/promociones/PromoTag";
+import { describirPromo, describirVigencia, promoVigente, type Promo } from "@/lib/promociones";
 
 type Producto = Tables<"productos">;
 type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva">;
@@ -65,10 +67,12 @@ function preciosVendidos(ventas: VentaProducto[]): PrecioVendido[] {
 export function ProductoDetalleModal({
   producto,
   expositor,
+  promos = [],
   onClose,
 }: {
   producto: Producto;
   expositor: Expositor | null;
+  promos?: Promo[];
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -194,6 +198,30 @@ export function ProductoDetalleModal({
                   <dd className="font-medium tabular-nums">{formatMoney(producto.margen_marca)}</dd>
                 </div>
               </dl>
+            </section>
+          )}
+
+          {promos.length > 0 && (
+            <section aria-labelledby="promos-titulo">
+              <h3 id="promos-titulo" className="text-sm font-sans font-semibold mb-2">
+                Promociones
+              </h3>
+              <ul className="space-y-2">
+                {promos.map((p) => {
+                  const vigencia = describirVigencia(p);
+                  const hoy = promoVigente(p);
+                  return (
+                    <li key={p.id} className="text-sm">
+                      <PromoTag texto={p.nombre} apagada={!hoy} />
+                      <p className="text-ink-muted mt-0.5">
+                        {describirPromo(p)}
+                        {vigencia ? ` · ${vigencia}` : ""}
+                        {hoy ? "" : " · hoy no aplica"}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           )}
 

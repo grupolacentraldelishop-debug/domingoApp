@@ -6,6 +6,8 @@ import { Tables } from "@/lib/supabase/types";
 import { formatMoney, cn } from "@/lib/utils";
 import { updateProductoField, deleteProducto } from "@/app/actions/productos";
 import { ProductoDetalleModal } from "./ProductoDetalleModal";
+import { PromoTag } from "@/components/promociones/PromoTag";
+import { promoVigente, type Promo } from "@/lib/promociones";
 
 type Producto = Tables<"productos">;
 type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva">;
@@ -14,11 +16,12 @@ interface Props {
   producto: Producto;
   eventoId: string;
   expositor: Expositor | null;
+  promos: Promo[];
 }
 
 type EditableField = "descripcion" | "codigo" | "pvp" | "cantidad";
 
-export function ProductoCard({ producto, eventoId, expositor }: Props) {
+export function ProductoCard({ producto, eventoId, expositor, promos }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [fichaAbierta, setFichaAbierta] = useState(false);
   const [saving, setSaving] = useState<EditableField | null>(null);
@@ -59,6 +62,17 @@ export function ProductoCard({ producto, eventoId, expositor }: Props) {
           />
           {producto.codigo && (
             <p className="text-xs text-ink-muted mt-0.5">{producto.codigo}</p>
+          )}
+          {promos.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-1">
+              {promos.map((p) => (
+                <PromoTag
+                  key={p.id}
+                  texto={p.nombre}
+                  apagada={!promoVigente(p)}
+                />
+              ))}
+            </div>
           )}
         </div>
         <div className="flex -mr-2 -mt-2 shrink-0">
@@ -163,6 +177,7 @@ export function ProductoCard({ producto, eventoId, expositor }: Props) {
         <ProductoDetalleModal
           producto={producto}
           expositor={expositor}
+          promos={promos}
           onClose={() => setFichaAbierta(false)}
         />
       )}

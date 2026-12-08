@@ -97,3 +97,45 @@ export function textoDiferencia(diferencia: number): string {
   if (diferencia === 0) return "Cuadra";
   return diferencia > 0 ? "Sobra" : "Falta";
 }
+
+export interface VentaCaja {
+  expositor_id: string;
+  marca: string;
+  pvp: number;
+  descuento: number;
+  margen_marca: number;
+  margen_dominga: number;
+  fecha: string;
+  estado: string;
+}
+
+export interface ResumenMarca {
+  expositorId: string;
+  marca: string;
+  vendido: number;
+  descuento: number;
+  marcaTotal: number;
+  dominga: number;
+}
+
+/** Lo vendido en el día por marca (lo cobrado, con descuentos ya restados) */
+export function resumenMarcasDia(ventas: VentaCaja[], dia: string): ResumenMarca[] {
+  const map = new Map<string, ResumenMarca>();
+  for (const v of ventas) {
+    if (v.estado !== "activa" || diaLocal(v.fecha) !== dia) continue;
+    const m = map.get(v.expositor_id) ?? {
+      expositorId: v.expositor_id,
+      marca: v.marca,
+      vendido: 0,
+      descuento: 0,
+      marcaTotal: 0,
+      dominga: 0,
+    };
+    m.vendido = r2(m.vendido + v.pvp);
+    m.descuento = r2(m.descuento + v.descuento);
+    m.marcaTotal = r2(m.marcaTotal + v.margen_marca);
+    m.dominga = r2(m.dominga + v.margen_dominga);
+    map.set(v.expositor_id, m);
+  }
+  return [...map.values()].sort((a, b) => b.vendido - a.vendido || a.marca.localeCompare(b.marca, "es"));
+}

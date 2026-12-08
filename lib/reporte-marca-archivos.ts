@@ -21,8 +21,15 @@ export function nombreArchivo(reporte: ReporteMarca, eventoNombre: string, ext: 
 }
 
 function resumenLiquidacion(liq: Liquidacion): Array<[string, number]> {
+  const descuento = liq.total_descuento ?? 0;
   const filas: Array<[string, number]> = [
-    ["Total ventas (PVP)", liq.total_ventas ?? 0],
+    ...(descuento > 0
+      ? ([
+          ["Ventas a precio normal", (liq.total_ventas ?? 0) + descuento],
+          ["Descuentos por promociones", -descuento],
+        ] as Array<[string, number]>)
+      : []),
+    [descuento > 0 ? "Total cobrado" : "Total ventas (PVP)", liq.total_ventas ?? 0],
     [`Comisión Dominga (${liq.comision_dominga ?? 0}%)`, liq.total_margen_dominga ?? 0],
     ["Valor marca", liq.total_margen_marca ?? 0],
   ];
@@ -37,14 +44,14 @@ function resumenLiquidacion(liq: Liquidacion): Array<[string, number]> {
   return filas;
 }
 
-function encabezadosVentas(tieneIva: boolean): string[] {
+function encabezadosVentas(tieneIva: boolean, conDescuento: boolean): string[] {
   return [
     "Cantidad",
     "Código",
     "Producto",
     "Marca",
     "PVP unitario",
-    "Total PVP",
+    ...(conDescuento ? ["Descuento", "Total cobrado"] : ["Total PVP"]),
     ...(tieneIva ? ["Base sin IVA", "IVA 15%"] : []),
     "Valor marca",
   ];
@@ -58,15 +65,17 @@ function etiquetaIva(tieneIva: boolean): string {
 
 export function crearExcel(reporte: ReporteMarca, liq: Liquidacion, eventoNombre: string): XLSX.WorkBook {
   const { tieneIva, totalVentas, totalSobrante } = reporte;
+  const conDescuento = totalVentas.descuento > 0;
 
   const ventas = [
-    encabezadosVentas(tieneIva),
+    encabezadosVentas(tieneIva, conDescuento),
     ...reporte.ventas.map((l) => [
       l.cantidad,
       l.codigo,
       l.descripcion,
       l.marca,
       l.pvpUnitario,
+      ...(conDescuento ? [l.descuento] : []),
       l.totalPvp,
       ...(tieneIva ? [l.precioBase ?? 0, l.iva ?? 0] : []),
       l.valorMarca,
@@ -77,6 +86,7 @@ export function crearExcel(reporte: ReporteMarca, liq: Liquidacion, eventoNombre
       "TOTAL",
       "",
       "",
+      ...(conDescuento ? [totalVentas.descuento] : []),
       totalVentas.totalPvp,
       ...(tieneIva ? [totalVentas.precioBase ?? 0, totalVentas.iva ?? 0] : []),
       totalVentas.valorMarca,
@@ -110,6 +120,7 @@ const CREAM: [number, number, number] = [250, 242, 232];
 
 export function crearPdf(reporte: ReporteMarca, liq: Liquidacion, eventoNombre: string): jsPDF {
   const { tieneIva, totalVentas, totalSobrante } = reporte;
+  const conDescuento = totalVentas.descuento > 0;
 
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 40;
@@ -168,13 +179,14 @@ export function crearPdf(reporte: ReporteMarca, liq: Liquidacion, eventoNombre: 
     autoTable(doc, {
       ...estiloTabla,
       startY: y,
-      head: [encabezadosVentas(tieneIva)],
+      head: [encabezadosVentas(tieneIva, conDescuento)],
       body: reporte.ventas.map((l) => [
         String(l.cantidad),
         l.codigo,
         l.descripcion,
         l.marca,
         formatMoney(l.pvpUnitario),
+        ...(conDescuento ? [l.descuento > 0 ? `−${formatMoney(l.descuento)}` : "—"] : []),
         formatMoney(l.totalPvp),
         ...(tieneIva ? [formatMoney(l.precioBase), formatMoney(l.iva)] : []),
         formatMoney(l.valorMarca),
@@ -186,12 +198,16 @@ export function crearPdf(reporte: ReporteMarca, liq: Liquidacion, eventoNombre: 
           "Total",
           "",
           "",
+          ...(conDescuento ? [`−${formatMoney(totalVentas.descuento)}`] : []),
           formatMoney(totalVentas.totalPvp),
           ...(tieneIva ? [formatMoney(totalVentas.precioBase), formatMoney(totalVentas.iva)] : []),
           formatMoney(totalVentas.valorMarca),
         ],
       ],
-      didParseCell: alinearDerecha(tieneIva ? [4, 5, 6, 7, 8] : [4, 5, 6]),
+      // De "PVP unitario" en adelante todas las columnas son montos
+      didParseCell: alinearDerecha(
+        Array.from({ length: encabezadosVentas(tieneIva, conDescuento).length - 4 }, (_, i) => i + 4)
+      ),
     });
   }
 

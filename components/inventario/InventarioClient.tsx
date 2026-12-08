@@ -6,6 +6,7 @@ import { Tables } from "@/lib/supabase/types";
 import { ProductoCard } from "./ProductoCard";
 import { ProductoFormModal } from "./ProductoFormModal";
 import { BulkImportModal } from "./BulkImportModal";
+import { aplicaAProducto, type Promo } from "@/lib/promociones";
 
 type Expositor = Pick<
   Tables<"expositores">,
@@ -17,6 +18,8 @@ interface Props {
   eventoId: string;
   expositores: Expositor[];
   productos: Producto[];
+  /** Promos encendidas (vigentes hoy o programadas) */
+  promos: Promo[];
 }
 
 const TODAS = "todas";
@@ -25,7 +28,7 @@ function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-export function InventarioClient({ eventoId, expositores, productos }: Props) {
+export function InventarioClient({ eventoId, expositores, productos, promos }: Props) {
   const [marcaId, setMarcaId] = useState<string>(TODAS);
   const [busqueda, setBusqueda] = useState("");
   const [addModal, setAddModal] = useState<Expositor | null>(null);
@@ -175,6 +178,7 @@ export function InventarioClient({ eventoId, expositores, productos }: Props) {
                     producto={p}
                     eventoId={eventoId}
                     expositor={expositorMap.get(p.expositor_id) ?? null}
+                    promos={promos.filter((pr) => aplicaAProducto(pr, p.id, p.expositor_id))}
                   />
                 ))}
               </div>

@@ -5,6 +5,7 @@ import { BoletaBuilder } from "@/components/ventas/BoletaBuilder";
 import { BoletasHistory } from "@/components/ventas/BoletasHistory";
 import { Tables } from "@/lib/supabase/types";
 import { BOLETA_SELECT, expositoresDeVenta, mapBoletas } from "@/lib/boletas";
+import { cargarPromos } from "@/lib/promociones";
 
 export default async function VentasPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -13,7 +14,7 @@ export default async function VentasPage({ params }: { params: { id: string } })
   const expositorMap = new Map(expositores.map((e) => [e.id, e.nombre]));
   const expositorIds = expositores.map((e) => e.id);
 
-  const [productosResult, boletasResult, anuladasResult] = await Promise.all([
+  const [productosResult, boletasResult, anuladasResult, promos] = await Promise.all([
     expositorIds.length
       ? supabase.from("productos").select("*").in("expositor_id", expositorIds).order("descripcion")
       : Promise.resolve({ data: [] as Tables<"productos">[] }),
@@ -28,6 +29,7 @@ export default async function VentasPage({ params }: { params: { id: string } })
       .select("id", { count: "exact", head: true })
       .eq("evento_id", params.id)
       .eq("estado", "anulada"),
+    cargarPromos(supabase, expositorIds),
   ]);
 
   const productosConExpositor = (productosResult.data ?? []).map((p) => ({
@@ -45,7 +47,11 @@ export default async function VentasPage({ params }: { params: { id: string } })
         <p className="text-sm text-ink-muted mt-0.5">Registra ventas y emite boletas.</p>
       </div>
 
-      <BoletaBuilder eventoId={params.id} productos={productosConExpositor} />
+      <BoletaBuilder
+        eventoId={params.id}
+        productos={productosConExpositor}
+        promos={promos.filter((p) => p.activa)}
+      />
 
       <div className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

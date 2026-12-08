@@ -69,3 +69,25 @@ describe("construirReporteMarca — inventario sobrante", () => {
     expect(r.totalSobrante).toEqual({ recibidas: 12, vendidas: 3, sobrante: 9 });
   });
 });
+
+describe("construirReporteMarca — promociones", () => {
+  it("suma el descuento y desglosa el IVA sobre lo cobrado", () => {
+    // 2 × $20 con 2do a mitad de precio: se cobran $30
+    const r = construirReporteMarca(
+      gorki,
+      [venta({ cantidad: 2, pvp: 30, descuento: 10, margen_marca: 21 }), venta({})],
+      []
+    );
+    expect(r.ventas).toHaveLength(1);
+    expect(r.ventas[0]).toMatchObject({ cantidad: 3, descuento: 10, totalPvp: 50, valorMarca: 35 });
+    // 30 / 1.15 = 26.09 y 20 → 17.39
+    expect(r.ventas[0]?.precioBase).toBe(43.48);
+    expect(r.ventas[0]?.iva).toBe(6.52);
+    expect(r.totalVentas.descuento).toBe(10);
+  });
+
+  it("sin promociones el descuento es cero", () => {
+    const r = construirReporteMarca(tulip, [venta({ codigo: "T1" })], []);
+    expect(r.totalVentas.descuento).toBe(0);
+  });
+});

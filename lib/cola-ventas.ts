@@ -6,6 +6,8 @@ import type { RegistrarBoletaArgs } from "@/app/actions/ventas";
 export interface ResumenVenta {
   items: { descripcion: string; cantidad: number; pvp: number }[];
   total: number;
+  /** Descuento por promociones incluido en el total */
+  descuento?: number;
   metodo: string;
 }
 

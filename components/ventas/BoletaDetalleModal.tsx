@@ -171,14 +171,26 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
                   <p className="text-xs text-ink-muted font-medium mb-1">{expositorNombre(expId)}</p>
                   <div className="space-y-1">
                     {ventas.map((v) => (
-                      <div key={v.id} className="flex items-center justify-between text-sm">
+                      <div key={v.id} className="flex items-start justify-between text-sm">
                         <span className="text-ink">
                           {v.descripcion}
                           {v.cantidad > 1 && (
                             <span className="text-ink-muted ml-1">×{v.cantidad}</span>
                           )}
+                          {v.descuento > 0 && (
+                            <span className="block text-xs text-rose-800">
+                              {v.promocion_nombre ?? "Promoción"}: −{formatMoney(v.descuento)}
+                            </span>
+                          )}
                         </span>
-                        <span className="font-medium shrink-0 ml-2">{formatMoney(v.pvp)}</span>
+                        <span className="shrink-0 ml-2 text-right tabular-nums">
+                          {v.descuento > 0 && (
+                            <span className="block text-xs text-ink-muted line-through">
+                              {formatMoney(v.pvp + v.descuento)}
+                            </span>
+                          )}
+                          <span className="font-medium">{formatMoney(v.pvp)}</span>
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -189,6 +201,18 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
 
           {/* Totales */}
           <div className="border-t border-line pt-3 space-y-1.5 text-sm">
+            {boleta.total_descuento > 0 && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-ink-muted">Precio normal</span>
+                  <span>{formatMoney(boleta.total_pvp + boleta.total_descuento)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-muted">Descuentos</span>
+                  <span className="text-rose-800">−{formatMoney(boleta.total_descuento)}</span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between">
               <span className="text-ink-muted">Margen marcas</span>
               <span>{formatMoney(boleta.total_marca)}</span>
@@ -198,7 +222,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
               <span className="text-rose-700">{formatMoney(boleta.total_dominga)}</span>
             </div>
             <div className="flex justify-between font-semibold">
-              <span>Total PVP</span>
+              <span>{boleta.total_descuento > 0 ? "Total cobrado" : "Total PVP"}</span>
               <span>{formatMoney(boleta.total_pvp)}</span>
             </div>
           </div>

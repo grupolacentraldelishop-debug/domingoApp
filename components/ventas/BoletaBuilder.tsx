@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Search, X, Plus, Minus, CreditCard, Banknote, ArrowLeftRight, CheckCircle, CloudOff } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Search, X, Plus, Minus, CreditCard, Banknote, ArrowLeftRight, CheckCircle, CloudOff, BadgePercent } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Tables } from "@/lib/supabase/types";
 import { formatMoney, cn } from "@/lib/utils";
 import { registrarBoleta, type RegistrarBoletaArgs } from "@/app/actions/ventas";
 import { conTimeout, encolarVenta, nuevoId } from "@/lib/cola-ventas";
+import { aplicarPromociones, describirPromo, promosDeProducto, type Promo } from "@/lib/promociones";
+import { PromoTag } from "@/components/promociones/PromoTag";
 
 // Si el servidor no responde en este tiempo, la venta se guarda en el celular.
 // Reenviarla es seguro: lleva su propio id y la base no la duplica.
@@ -16,6 +19,7 @@ type ProductoConExpositor = Tables<"productos"> & { expositor_nombre: string };
 
 interface CartItem {
   productoId: string;
+  expositorId: string;
   descripcion: string;
   expositorNombre: string;
   pvp: number;
@@ -27,6 +31,8 @@ interface CartItem {
 interface Props {
   eventoId: string;
   productos: ProductoConExpositor[];
+  /** Promos encendidas de las marcas que se venden aquí; las fechas y días se revisan al calcular */
+  promos: Promo[];
 }
 
 const METODOS_PAGO = [
@@ -35,7 +41,8 @@ const METODOS_PAGO = [
   { value: "transferencia", label: "Transferencia", icon: ArrowLeftRight },
 ] as const;
 
-export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) {
+export function BoletaBuilder({ eventoId, productos: initialProductos, promos }: Props) {
+  const router = useRouter();
   const [vendidos, setVendidos] = useState<Map<string, number>>(
     () => new Map(initialProductos.map((p) => [p.id, p.vendidos]))
   );
@@ -108,6 +115,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
         ...prev,
         {
           productoId: p.id,
+          expositorId: p.expositor_id,
           descripcion: p.descripcion,
           expositorNombre: p.expositor_nombre,
           pvp: p.pvp,
@@ -139,8 +147,27 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
     setCart((prev) => prev.filter((i) => i.productoId !== productoId));
   }
 
-  const totalPvp = cart.reduce((acc, i) => acc + i.pvp * i.cantidad, 0);
-  const totalDominga = cart.reduce((acc, i) => acc + i.margenDominga * i.cantidad, 0);
+  const calculo = aplicarPromociones(
+    cart.map((i) => ({ productoId: i.productoId, expositorId: i.expositorId, pvp: i.pvp, cantidad: i.cantidad })),
+    promos
+  );
+  const totalPvp = calculo.total;
+  // Vista previa: con descuento, la comisión se calcula sobre lo cobrado (igual que la base)
+  const totalDominga = cart.reduce((acc, item, idx) => {
+    const linea = calculo.lineas[idx];
+    if (!linea || linea.descuento === 0 || item.pvp === 0) return acc + item.margenDominga * item.cantidad;
+    return acc + Math.round(linea.total * (item.margenDominga / item.pvp) * 100) / 100;
+  }, 0);
+
+  // Promos de las marcas del carrito, para avisar a la vendedora aunque todavía no apliquen
+  const promosEnCarrito = Array.from(
+    new Map(
+      cart.flatMap((i) => promosDeProducto(promos, i.productoId, i.expositorId)).map((p) => [p.id, p])
+    ).values()
+  );
+  const promosAplicadas = new Set(
+    calculo.lineas.filter((l) => l.descuento > 0).map((l) => l.promocionId)
+  );
 
   function limpiarFormulario() {
     // Descuento optimista del stock que se acaba de vender
@@ -171,6 +198,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       resumen: {
         items: cart.map((i) => ({ descripcion: i.descripcion, cantidad: i.cantidad, pvp: i.pvp })),
         total: Math.round(totalPvp * 100) / 100,
+        descuento: calculo.totalDescuento,
         metodo: metodoPago,
       },
       creadaAt,
@@ -198,7 +226,15 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
       clienteEmail: pideFactura ? (facturaEmail || null) : null,
       clienteDireccion: pideFactura ? (facturaDir || null) : null,
       clienteTelefono: pideFactura ? (facturaTel || null) : null,
-      items: cart.map((i) => ({ producto_id: i.productoId, cantidad: i.cantidad })),
+      items: cart.map((i, idx) => {
+        const linea = calculo.lineas[idx];
+        return {
+          producto_id: i.productoId,
+          cantidad: i.cantidad,
+          descuento: linea?.descuento ?? 0,
+          promocion_id: linea && linea.descuento > 0 ? linea.promocionId : null,
+        };
+      }),
       comprobante: metodoPago === "transferencia" ? comprobante.trim() || null : null,
       id,
     };
@@ -215,6 +251,8 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
           return;
         }
         setError(result.error);
+        // Trae las promos actuales; el carrito se conserva y el total se recalcula
+        if (/promoci/i.test(result.error)) router.refresh();
         if (/stock/i.test(result.error)) {
           // Vuelve al stock que trajo la página; el realtime corrige si hubo cambios
           setVendidos((prev) => {
@@ -323,9 +361,12 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                         : "hover:bg-cream-100"
                     )}
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-medium">{p.descripcion}</p>
                       <p className="text-xs text-ink-muted">{p.expositor_nombre}</p>
+                      {promosDeProducto(promos, p.id, p.expositor_id).map((pr) => (
+                        <PromoTag key={pr.id} texto={pr.nombre} className="mt-1 mr-1" />
+                      ))}
                     </div>
                     <div className="text-right shrink-0 ml-3">
                       <p className="font-semibold">{formatMoney(p.pvp)}</p>
@@ -349,11 +390,19 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
             Boleta — {cart.length} {cart.length === 1 ? "ítem" : "ítems"}
           </h3>
 
-          {cart.map((item) => (
+          {cart.map((item, idx) => {
+            const linea = calculo.lineas[idx];
+            const conDescuento = !!linea && linea.descuento > 0;
+            return (
             <div key={item.productoId} className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-3 border-b border-line last:border-0 last:pb-0">
               <div className="basis-full min-w-0">
                 <p className="text-sm font-medium break-words">{item.descripcion}</p>
                 <p className="text-xs text-ink-muted">{item.expositorNombre}</p>
+                {conDescuento && (
+                  <p className="text-xs text-rose-800 mt-0.5">
+                    {linea.promocionNombre}: −{formatMoney(linea.descuento)}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -374,8 +423,13 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                   <Plus size={16} />
                 </button>
               </div>
-              <p className="flex-1 text-right text-sm font-semibold tabular-nums">
-                {formatMoney(item.pvp * item.cantidad)}
+              <p className="flex-1 text-right text-sm tabular-nums">
+                {conDescuento && (
+                  <span className="block text-xs text-ink-muted line-through">
+                    {formatMoney(linea.lista)}
+                  </span>
+                )}
+                <span className="font-semibold">{formatMoney(linea?.total ?? item.pvp * item.cantidad)}</span>
               </p>
               <button
                 onClick={() => removeFromCart(item.productoId)}
@@ -385,11 +439,47 @@ export function BoletaBuilder({ eventoId, productos: initialProductos }: Props) 
                 <X size={16} />
               </button>
             </div>
-          ))}
+            );
+          })}
 
+          {promosEnCarrito.length > 0 && (
+            <ul className="space-y-1.5" aria-label="Promociones de las marcas del carrito">
+              {promosEnCarrito.map((p) => {
+                const aplicada = promosAplicadas.has(p.id);
+                return (
+                  <li
+                    key={p.id}
+                    className={cn(
+                      "flex items-start gap-2 rounded px-3 py-2 text-sm",
+                      aplicada ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"
+                    )}
+                  >
+                    <BadgePercent className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+                    <span>
+                      {aplicada ? "Promo aplicada" : "Esta marca tiene promo"}: <strong>{p.nombre}</strong>
+                      {p.nombre !== describirPromo(p) && ` (${describirPromo(p)})`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {calculo.totalDescuento > 0 && (
+            <div className="pt-2 border-t border-line space-y-1 text-sm">
+              <div className="flex justify-between text-ink-muted">
+                <span>Precio normal</span>
+                <span className="tabular-nums">{formatMoney(calculo.totalLista)}</span>
+              </div>
+              <div className="flex justify-between text-rose-800">
+                <span>Descuentos</span>
+                <span className="tabular-nums">−{formatMoney(calculo.totalDescuento)}</span>
+              </div>
+            </div>
+          )}
           <div className="pt-2 border-t border-line flex justify-between font-semibold">
-            <span>Total</span>
-            <span>{formatMoney(totalPvp)}</span>
+            <span>{calculo.totalDescuento > 0 ? "Total a cobrar" : "Total"}</span>
+            <span className="tabular-nums">{formatMoney(totalPvp)}</span>
           </div>
           <div className="flex justify-between text-xs text-ink-muted">
             <span>Comisión Dominga</span>

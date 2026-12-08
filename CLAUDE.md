@@ -43,6 +43,13 @@ valor_a_transferir = max(0, balance_real)
 - Si el balance es negativo, se muestra `$0.00` a transferir pero se registra el saldo deudor.
 - Las boletas anuladas no cuentan en ningún cálculo.
 
+### Promociones (desde `0011_promociones.sql`)
+
+- Cada promo es de una marca y aplica a los productos que la marca indique (o a todos). Tipos: segunda unidad con X% (`segundo_descuento`), 2x1/3x2 (`nxm`), % de descuento (`porcentaje`) y precio por cantidad (`precio_cantidad`). Tienen nombre visible, fechas y días opcionales, encendido/apagado y `combinable` (mezclar productos distintos; el descuento va a los más baratos).
+- El descuento se resta del PVP: `ventas.pvp` es lo cobrado por la línea y `ventas.descuento` lo descontado. Con descuento, `margen_dominga = round(cobrado × comision / 100, 2)` y `margen_marca = cobrado − margen_dominga`. Sin descuento se usa el cálculo de siempre.
+- El IVA no cambia de regla: es informativo y va incluido en lo cobrado (el reporte por marca desglosa la base sobre el precio con descuento).
+- El cálculo vive en `lib/promociones.ts` (centavos, cada unidad recibe como mucho una promo, primero la que más descuenta). Corre en el celular para mostrar el total y en `registrarBoleta` para validarlo: si no coincide en una venta en vivo pide confirmar de nuevo; en una venta guardada sin conexión se respeta lo cobrado y queda en el registro técnico. El RPC valida que el descuento esté entre 0 y el precio y que la promo sea de la marca del producto.
+
 ### Réplica TypeScript
 
 `lib/calculos.ts` replica esta lógica para previews en formularios. La fuente de verdad es la base de datos (triggers). Si hay divergencia, gana la DB.
@@ -90,7 +97,8 @@ valor_a_transferir = max(0, balance_real)
 │   │           ├── page.tsx         # Dashboard/resumen del evento
 │   │           ├── expositores/     # Módulo Marcas
 │   │           ├── inventario/      # Módulo Inventario
-│   │           ├── ventas/          # Módulo Ventas
+│   │           ├── promociones/     # Promociones por marca (solo admins; se abre desde Marcas)
+│           ├── ventas/          # Módulo Ventas
 │   │           └── reportes/        # Módulo Reportes + Liquidación
 │   ├── actions/             # Server Actions (lógica de escritura)
 │   │   ├── auth.ts          ├── eventos.ts  ├── expositores.ts
@@ -105,6 +113,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── inventario/          # InventarioClient, ProductoCard, ProductoDetalleModal (ficha), ProductoFormModal, BulkImportModal
 │   ├── ventas/              # BoletaBuilder, BoletasHistory, BoletaDetalleModal, TransferenciaVerificacion, ExportVentasExcel
 │   ├── caja/                # CierreCaja, DescargasCaja
+│   ├── promociones/         # PromocionesClient, PromocionFormModal, PromoTag
 │   └── reportes/            # LiquidacionCard, GastosPanel, ExportCSV, ReporteMarcaAcciones, VentasMarcaModal
 ├── lib/
 │   ├── calculos.ts          # Réplica TS de triggers financieros (solo para UI)
@@ -114,7 +123,8 @@ valor_a_transferir = max(0, balance_real)
 │   ├── registro.ts          # registrarError() y fallo(): guardan el detalle técnico en registro_errores (solo servidor)
 │   ├── cola-ventas.ts       # Ventas guardadas en el celular (localStorage) cuando no hay conexión
 │   ├── sincronizar-ventas.ts # Reenvía la cola con el mismo id de boleta (no duplica)
-│   ├── caja.ts              # Día en hora de Ecuador, resumen del día por método/vendedora y cuadre de caja
+│   ├── caja.ts              # Día en hora de Ecuador, resumen del día por método/vendedora/marca y cuadre de caja
+│   ├── promociones.ts       # Motor de promociones (vigencia, descuentos por unidad, textos)
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -134,7 +144,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0007_perfiles_visibles_equipo.sql  # Admins y vendedoras ven los nombres del resto del equipo
 │   │   ├── 0008_caja_transferencias.sql       # Comprobante y verificación de transferencias, cierres_caja
 │   │   ├── 0009_transferencias_pasadas_verificadas.sql # Marca como verificadas las transferencias anteriores a dic 2026
-│   │   └── 0010_errores_reintentos.sql        # registrar_boleta idempotente (p_id, p_fecha), boletas.sin_conexion, registro_errores
+│   │   ├── 0010_errores_reintentos.sql        # registrar_boleta idempotente (p_id, p_fecha), boletas.sin_conexion, registro_errores
+│   │   └── 0011_promociones.sql               # promociones, promocion_productos, ventas.descuento/promocion_id, liquidacion_marca.total_descuento
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -191,7 +202,8 @@ Tablas principales (todas con RLS activado):
 | `expositores` | Marcas en un evento. Tiene `tiene_iva`, `comision_dominga`, `fee_participacion`, `pago_envio`, `estado`. |
 | `productos` | SKUs de una marca. Columnas calculadas por trigger: `precio_base`, `iva_unitario`, `margen_marca`, `margen_dominga`. Constraint: `vendidos <= cantidad`. |
 | `boletas` | Cabecera de una venta. Tiene `metodo_pago`, `pide_factura`, datos del cliente para factura, `estado: 'registrada' | 'anulada'`. |
-| `ventas` | Líneas de una boleta. Cachea `margen_marca` y `margen_dominga` al momento de la venta. |
+| `ventas` | Líneas de una boleta. Cachea `margen_marca` y `margen_dominga` al momento de la venta. `pvp` es lo cobrado; `descuento`, `promocion_id` y `promocion_nombre` guardan la promo aplicada. |
+| `promociones` / `promocion_productos` | Promos de una marca y los productos a los que aplican. |
 | `gastos` | Gastos del evento (solo visibles para owner). |
 
 Vistas: `liquidacion_marca`, `ventas_con_datos_facturacion`.
@@ -270,6 +282,7 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Ventas sin conexión: si el servidor no responde en 15 s o no hay internet, la venta se guarda en el celular y `SincronizadorVentas` (en el layout) la reenvía sola. Cada boleta lleva un id generado en el celular, así que reintentar no duplica. Las que el servidor rechaza (p. ej. sin stock) quedan "por revisar"
 - Mensajes de error claros (`lib/errores.ts`) y registro técnico para admins en `/equipo/registro`; las Server Actions usan `fallo()`/`registrarError()` en vez de devolver `error.message`
 - Historial y detalle de boletas
+- Promociones por marca o producto (`/eventos/[id]/promociones`): se aplican solas al armar la venta, se muestran en inventario, ficha, búsqueda y carrito, y quedan guardadas por línea (promo y descuento). Reportes, Caja (resumen por marca) y Excel muestran los descuentos
 - PWA instalable
 - Deploy en Vercel + Supabase cloud
 
