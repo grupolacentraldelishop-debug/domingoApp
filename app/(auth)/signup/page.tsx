@@ -46,7 +46,7 @@ export default function SignupPage() {
   if (confirmSent) {
     return (
       <div className="card text-center">
-        <Mail className="w-8 h-8 mx-auto text-rose-500 mb-3" />
+        <Mail className="w-8 h-8 mx-auto text-rose-700 mb-3" aria-hidden />
         <h2 className="text-xl mb-2">Confirma tu correo</h2>
         <p className="text-sm text-ink-muted">
           Te enviamos un enlace de confirmación a <strong>{email}</strong>. Ábrelo y volverás directo al dashboard.
@@ -111,7 +111,7 @@ export default function SignupPage() {
       </div>
 
       {error && (
-        <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{error}</p>
+        <p className="alert-error" role="alert">{error}</p>
       )}
 
       <button type="submit" className="btn-primary w-full" disabled={loading}>

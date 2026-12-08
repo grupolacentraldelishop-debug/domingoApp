@@ -72,7 +72,7 @@ export function LiquidacionCard({
       </div>
 
       {negativo && (
-        <p className="text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded">
+        <p className="alert-error" role="alert">
           El balance es negativo: fee y/o envío superan el margen. Se transfiere $0.00 y el saldo
           queda pendiente.
         </p>

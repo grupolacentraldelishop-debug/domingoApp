@@ -102,7 +102,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── ui/                  # Header, EventoNav, EventoSelector
 │   ├── eventos/             # EventoForm
 │   ├── expositores/         # ExpositorCard, ExpositorFormModal, ExpositoresClient
-│   ├── inventario/          # InventarioClient, ProductoCard, ProductoFormModal, BulkImportModal
+│   ├── inventario/          # InventarioClient, ProductoCard, ProductoDetalleModal (ficha), ProductoFormModal, BulkImportModal
 │   ├── ventas/              # BoletaBuilder, BoletasHistory, BoletaDetalleModal
 │   └── reportes/            # LiquidacionCard, GastosPanel, ExportCSV, ReporteMarcaAcciones, VentasMarcaModal
 ├── lib/
@@ -128,8 +128,8 @@ valor_a_transferir = max(0, balance_real)
 │   └── reporte-marca.test.ts
 ├── public/
 │   ├── manifest.json        # PWA manifest
-│   ├── icon-192.png
-│   └── icon-512.png
+│   ├── icon-192.png / icon-512.png / apple-touch-icon.png / favicon-32.png  # "D" rosa sobre bordó
+│   └── brand/               # logo-horizontal.png (header) y logo-vertical.png (login), en bordó
 ├── assets/
 │   └── Dominga Manual de Marca.pdf
 ├── middleware.ts            # Protección de rutas vía Supabase session
@@ -223,7 +223,8 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - **Sin comentarios obvios**: solo comentar el "por qué" cuando no es evidente (workarounds, invariantes ocultas). No explicar qué hace el código si los nombres ya lo dicen.
 - **Código en inglés, comentarios en español**.
 - **Sin emojis** en producción. Lucide React para iconografía.
-- **Sin gradientes**. Paleta rosa/crema (`--color-rose-*`, `--color-cream-*`), tipografías Playfair Display + DM Sans.
+- **Sin gradientes**. Paleta del Manual de Marca en `tailwind.config.ts`: `rose-*` va del rosa de marca (#FD9BB8) al bordó (#7F2D38), `cream-*` es el beige, `brand.*` tiene el resto de colores oficiales. Tipografías Hepta Slab (títulos) + Work Sans (texto), ambas del manual y con licencia libre.
+- **Accesibilidad**: texto con contraste AA (>= 4.5:1; no usar `rose-300/400` ni `brand.*` claros como color de texto), controles táctiles de 44px (`.btn`, `.btn-icon`, `min-h-touch`), etiquetas asociadas a su campo (`htmlFor`/`id`), modales con la clase `.modal` (fondo sólido + overlay) y `onClose` para que Escape cierre bien.
 - **Validación Zod** para cualquier input externo. Los schemas viven en `lib/validations.ts`.
 - **`cn()`** de `lib/utils.ts` para concatenar clases de Tailwind condicionalmente.
 - **Server Actions** en `app/actions/`. Siempre `"use server"`. Devuelven `{ error: string }` en caso de fallo, nunca lanzan excepciones al cliente.

@@ -46,14 +46,14 @@ export function LoginClient() {
   if (magicSent) {
     return (
       <div className="card text-center">
-        <Mail className="w-8 h-8 mx-auto text-rose-500 mb-3" />
+        <Mail className="w-8 h-8 mx-auto text-rose-700 mb-3" aria-hidden />
         <h2 className="text-xl mb-2">Revisa tu correo</h2>
         <p className="text-sm text-ink-muted">
           Te enviamos un enlace mágico a <strong>{email}</strong>. Ábrelo desde el mismo dispositivo para iniciar sesión.
         </p>
         <button
           onClick={() => setMagicSent(false)}
-          className="mt-4 text-sm text-rose-600 hover:underline"
+          className="mt-4 min-h-touch px-2 text-sm font-medium text-rose-700 hover:underline"
         >
           Usar otro correo
         </button>
@@ -65,12 +65,13 @@ export function LoginClient() {
     <form onSubmit={handleSubmit} className="card space-y-4">
       <h2 className="text-xl">Iniciar sesión</h2>
 
-      <div className="flex gap-2 text-sm">
+      <div className="flex gap-2 text-sm" role="group" aria-label="Forma de ingreso">
         <button
           type="button"
           onClick={() => setMode("magic")}
-          className={`flex-1 h-9 rounded transition-colors ${
-            mode === "magic" ? "bg-ink text-cream-50" : "bg-cream-100 text-ink-muted"
+          aria-pressed={mode === "magic"}
+          className={`flex-1 min-h-touch rounded font-medium transition-colors ${
+            mode === "magic" ? "bg-rose-700 text-white" : "bg-cream-100 text-ink-muted hover:text-ink"
           }`}
         >
           Enlace mágico
@@ -78,8 +79,9 @@ export function LoginClient() {
         <button
           type="button"
           onClick={() => setMode("password")}
-          className={`flex-1 h-9 rounded transition-colors ${
-            mode === "password" ? "bg-ink text-cream-50" : "bg-cream-100 text-ink-muted"
+          aria-pressed={mode === "password"}
+          className={`flex-1 min-h-touch rounded font-medium transition-colors ${
+            mode === "password" ? "bg-rose-700 text-white" : "bg-cream-100 text-ink-muted hover:text-ink"
           }`}
         >
           Contraseña
@@ -124,7 +126,7 @@ export function LoginClient() {
       )}
 
       {error && (
-        <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">
+        <p className="alert-error" role="alert">
           {error}
         </p>
       )}
@@ -136,7 +138,7 @@ export function LoginClient() {
 
       <p className="text-center text-sm text-ink-muted">
         ¿Primera vez?{" "}
-        <Link href="/signup" className="text-rose-600 hover:underline">
+        <Link href="/signup" className="text-rose-700 font-medium underline-offset-2 hover:underline">
           Crear cuenta
         </Link>
       </p>

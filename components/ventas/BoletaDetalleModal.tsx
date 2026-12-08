@@ -67,15 +67,16 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
     <dialog
       ref={dialogRef}
       onClick={handleBackdrop}
-      className="backdrop:bg-black/40 backdrop:backdrop-blur-sm bg-transparent p-0 max-w-lg w-full mx-auto rounded-2xl shadow-xl"
+      aria-labelledby="boleta-detalle-titulo"
+      className="modal max-w-lg"
     >
-      <div className="bg-surface rounded-2xl overflow-hidden">
+      <div className="flex flex-col min-h-0 flex-1 overflow-hidden rounded-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-line">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-base">
-              #{boleta.id.slice(-6).toUpperCase()}
-            </span>
+            <h2 id="boleta-detalle-titulo" className="font-sans font-semibold text-base">
+              Boleta #{boleta.id.slice(-6).toUpperCase()}
+            </h2>
             {anulada ? (
               <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">
                 Anulada
@@ -86,12 +87,12 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
               </span>
             )}
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-cream-100 text-ink-muted">
-            <X className="w-4 h-4" />
+          <button onClick={onClose} aria-label="Cerrar" className="btn-icon -mr-2">
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div className="px-5 py-4 space-y-4 flex-1 overflow-y-auto">
           {/* Info general */}
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div>
@@ -146,7 +147,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
                   <div className="space-y-1">
                     {ventas.map((v) => (
                       <div key={v.id} className="flex items-center justify-between text-sm">
-                        <span className="text-ink-base">
+                        <span className="text-ink">
                           {v.descripcion}
                           {v.cantidad > 1 && (
                             <span className="text-ink-muted ml-1">×{v.cantidad}</span>
@@ -183,7 +184,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
               {!confirmando ? (
                 <button
                   onClick={() => setConfirmando(true)}
-                  className="text-sm text-red-600 hover:text-red-700 font-medium"
+                  className="btn-danger"
                 >
                   Anular venta
                 </button>
@@ -193,13 +194,13 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <p>¿Anular esta boleta? El stock de los productos se restaurará. Esta acción no se puede deshacer.</p>
                   </div>
-                  {error && <p className="text-xs text-red-600">{error}</p>}
-                  <div className="flex gap-2">
+                  {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+                  <div className="flex flex-wrap gap-2">
                     <button
                       onClick={handleAnular}
                       disabled={loading}
                       className={cn(
-                        "text-sm font-medium px-3 py-1.5 rounded-lg bg-red-600 text-white",
+                        "btn bg-red-700 text-white hover:bg-red-800",
                         loading && "opacity-60 cursor-not-allowed"
                       )}
                     >
@@ -208,7 +209,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
                     <button
                       onClick={() => { setConfirmando(false); setError(null); }}
                       disabled={loading}
-                      className="text-sm text-ink-muted px-3 py-1.5 rounded-lg hover:bg-cream-100"
+                      className="btn-secondary"
                     >
                       Cancelar
                     </button>

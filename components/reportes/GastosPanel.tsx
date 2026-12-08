@@ -79,9 +79,10 @@ export function GastosPanel({ eventoId, gastos }: Props) {
             <span className="font-medium">{formatMoney(g.monto)}</span>
             <button
               onClick={() => handleDelete(g.id)}
-              className="text-ink-subtle hover:text-rose-500"
+              className="btn-icon -mr-2 hover:text-rose-700"
+              aria-label={`Eliminar gasto ${g.concepto}`}
             >
-              <Trash2 size={14} />
+              <Trash2 size={18} />
             </button>
           </div>
         </div>

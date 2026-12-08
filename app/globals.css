@@ -11,12 +11,22 @@
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display), Georgia, serif;
-    @apply tracking-tight;
+    @apply tracking-tight font-medium;
   }
-  /* Bordes hairline */
   .border-hairline {
     border-width: 0.5px;
-    border-color: theme(colors.line);
+    border-color: theme(colors.line.DEFAULT);
+  }
+  /* Foco visible solo con teclado, igual en toda la app */
+  :focus-visible {
+    outline: 2px solid theme(colors.rose.700);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -24,23 +34,58 @@
   .card {
     @apply bg-white rounded-lg border-hairline p-4;
   }
+  /* 44px de alto mínimo: tamaño táctil recomendado para celular */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 h-10
+    @apply inline-flex items-center justify-center gap-2 px-4 min-h-touch
            rounded font-medium text-sm transition-colors
-           focus:outline-none focus:ring-2 focus:ring-rose-300 focus:ring-offset-1;
+           disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply btn bg-ink text-cream-50 hover:bg-rose-700;
+    @apply btn bg-rose-700 text-white hover:bg-rose-800;
   }
   .btn-secondary {
-    @apply btn bg-white border-hairline text-ink hover:bg-cream-100;
+    @apply btn bg-white border border-line-strong text-ink hover:bg-cream-100;
   }
+  .btn-danger {
+    @apply btn bg-white border border-rose-600 text-rose-700 hover:bg-rose-50;
+  }
+  .btn-icon {
+    @apply inline-flex items-center justify-center min-h-touch min-w-touch rounded
+           text-ink-muted hover:bg-cream-100 hover:text-ink transition-colors
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  /* text-base (16px) evita que iOS haga zoom al enfocar el campo */
   .input {
-    @apply w-full h-10 px-3 rounded border-hairline bg-white text-ink
+    @apply w-full min-h-touch px-3 rounded border border-line-strong bg-white text-ink text-base
            placeholder:text-ink-subtle
-           focus:outline-none focus:ring-2 focus:ring-rose-300;
+           focus:outline-none focus:ring-2 focus:ring-rose-700 focus:border-rose-700;
   }
   .label {
     @apply text-sm font-medium text-ink-muted;
+  }
+  .alert-error {
+    @apply text-sm text-rose-800 bg-rose-50 border border-rose-200 px-3 py-2 rounded;
+  }
+
+  /* Modales: fondo sólido y overlay oscuro para que no se mezclen con la página */
+  .modal {
+    @apply fixed inset-0 m-auto p-0 w-[calc(100%-1.5rem)] rounded-2xl bg-white text-ink shadow-xl;
+    max-height: calc(100dvh - 1.5rem);
+  }
+  .modal[open] {
+    @apply flex flex-col;
+  }
+  .modal::backdrop {
+    background: rgb(42 26 43 / 0.6);
+    backdrop-filter: blur(2px);
+  }
+  .modal-header {
+    @apply flex items-start justify-between gap-3 px-5 py-4 border-b border-line bg-white;
+  }
+  .modal-body {
+    @apply flex-1 overflow-y-auto px-5 py-4 bg-white;
+  }
+  .modal-footer {
+    @apply flex gap-2 justify-end px-5 py-4 border-t border-line bg-cream-50;
   }
 }

@@ -1,14 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, DM_Sans } from "next/font/google";
+import { Hepta_Slab, Work_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Playfair_Display({
+// Tipografías del Manual de Marca con licencia libre: Hepta Slab para títulos,
+// Work Sans para texto. Rebond Grotesque (la principal) es de pago y no tiene licencia web.
+const display = Hepta_Slab({
   subsets: ["latin"],
+  weight: ["500", "600"],
   variable: "--font-display",
   display: "swap",
 });
 
-const sans = DM_Sans({
+const sans = Work_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
@@ -16,23 +19,24 @@ const sans = DM_Sans({
 
 export const metadata: Metadata = {
   title: "Dominga",
-  description: "Gestión integral de pop-ups Dominga",
+  description: "Ventas, inventario y liquidaciones de Dominga Diseño Local",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Dominga",
   },
   icons: {
-    apple: "/icon-192.png",
+    icon: "/favicon-32.png",
+    apple: "/apple-touch-icon.png",
   },
 };
 
+// Sin maximumScale: bloquear el zoom impide ampliar el texto (WCAG 1.4.4)
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  themeColor: "#fdfaf6",
+  themeColor: "#FCF8F5",
 };
 
 export default function RootLayout({

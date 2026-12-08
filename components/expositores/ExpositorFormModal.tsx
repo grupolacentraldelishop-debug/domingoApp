@@ -84,47 +84,51 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
     <dialog
       ref={dialogRef}
       onClick={handleBackdropClick}
-      className="fixed inset-0 m-auto w-full max-w-lg rounded-lg bg-white p-0 shadow-xl backdrop:bg-ink/40 backdrop:backdrop-blur-sm open:flex open:flex-col"
+      onClose={onClose}
+      aria-labelledby="expositor-form-titulo"
+      className="modal max-w-lg"
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-line">
-        <h2 className="text-lg">{isEdit ? "Editar marca" : "Nueva marca"}</h2>
-        <button onClick={onClose} className="text-ink-muted hover:text-ink">
+        <h2 id="expositor-form-titulo" className="text-lg">{isEdit ? "Editar marca" : "Nueva marca"}</h2>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="btn-icon -mr-2 shrink-0">
           <X size={20} />
         </button>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 px-5 py-4 overflow-y-auto">
         <div>
-          <label className="label">Nombre de la marca</label>
+          <label className="label" htmlFor="f-nombre">Nombre de la marca</label>
           <input
+            id="f-nombre"
             {...register("nombre")}
             className={cn("input mt-1", errors.nombre && "ring-2 ring-rose-400")}
             placeholder="Ej: Taller Raíces"
             autoFocus
           />
-          {errors.nombre && <p className="text-xs text-rose-600 mt-1">{errors.nombre.message}</p>}
+          {errors.nombre && <p className="text-xs text-rose-700 mt-1" role="alert">{errors.nombre.message}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="label">Comisión Dominga (%)</label>
+            <label className="label" htmlFor="f-comision_dominga">Comisión Dominga (%)</label>
             <input
               type="number"
               step="0.01"
               min="0"
               max="100"
+              id="f-comision_dominga"
               {...register("comision_dominga", { valueAsNumber: true })}
               className={cn("input mt-1", errors.comision_dominga && "ring-2 ring-rose-400")}
               placeholder="30"
             />
             {errors.comision_dominga && (
-              <p className="text-xs text-rose-600 mt-1">{errors.comision_dominga.message}</p>
+              <p className="text-xs text-rose-700 mt-1" role="alert">{errors.comision_dominga.message}</p>
             )}
           </div>
 
           <div>
-            <label className="label">Estado</label>
-            <select {...register("estado")} className="input mt-1">
+            <label className="label" htmlFor="f-estado">Estado</label>
+            <select id="f-estado" {...register("estado")} className="input mt-1">
               <option value="pendiente">Pendiente</option>
               <option value="confirmado">Confirmada</option>
               <option value="pagado">Fee pagado</option>
@@ -134,11 +138,12 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="label">Fee de participación ($)</label>
+            <label className="label" htmlFor="f-fee_participacion">Fee de participación ($)</label>
             <input
               type="number"
               step="0.01"
               min="0"
+              id="f-fee_participacion"
               {...register("fee_participacion", { valueAsNumber: true })}
               className={cn("input mt-1", errors.fee_participacion && "ring-2 ring-rose-400")}
               placeholder="0.00"
@@ -146,11 +151,12 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
           </div>
 
           <div>
-            <label className="label">Pago de envío ($)</label>
+            <label className="label" htmlFor="f-pago_envio">Pago de envío ($)</label>
             <input
               type="number"
               step="0.01"
               min="0"
+              id="f-pago_envio"
               {...register("pago_envio", { valueAsNumber: true })}
               className={cn("input mt-1", errors.pago_envio && "ring-2 ring-rose-400")}
               placeholder="0.00"
@@ -158,21 +164,22 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-h-touch">
           <input
             type="checkbox"
             id="tiene_iva"
             {...register("tiene_iva")}
-            className="h-4 w-4 rounded border-line accent-rose-600"
+            className="h-5 w-5 rounded border-line-strong accent-rose-700"
           />
-          <label htmlFor="tiene_iva" className="text-sm text-ink cursor-pointer">
+          <label htmlFor="tiene_iva" className="text-sm text-ink cursor-pointer py-2">
             La marca factura con IVA 15%
           </label>
         </div>
 
         <div>
-          <label className="label">Notas internas (opcional)</label>
+          <label className="label" htmlFor="f-notas">Notas internas (opcional)</label>
           <textarea
+            id="f-notas"
             {...register("notas")}
             rows={2}
             className="input mt-1 h-auto py-2 resize-none"
@@ -181,7 +188,7 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
         </div>
 
         {serverError && (
-          <p className="text-sm text-rose-600 bg-rose-50 px-3 py-2 rounded">{serverError}</p>
+          <p className="alert-error" role="alert">{serverError}</p>
         )}
 
         <div className="flex justify-end gap-2 pt-1">
