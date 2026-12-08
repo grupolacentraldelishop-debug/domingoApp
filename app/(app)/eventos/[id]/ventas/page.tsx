@@ -20,7 +20,7 @@ export default async function VentasPage({ params }: { params: { id: string } })
       : Promise.resolve({ data: [] as Tables<"productos">[] }),
     supabase
       .from("boletas")
-      .select("*, profiles(nombre), ventas(id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, margen_dominga, expositor_id)")
+      .select("*, profiles!boletas_registrado_por_fkey(nombre), ventas(id, descripcion, cantidad, pvp_unitario, pvp, margen_marca, margen_dominga, expositor_id)")
       .eq("evento_id", params.id)
       .order("fecha", { ascending: false })
       .limit(30),
