@@ -81,6 +81,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "boletas_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "boletas_evento_id_fkey"
             columns: ["evento_id"]
             isOneToOne: false
@@ -295,7 +302,22 @@ export type Database = {
           pvp_anterior?: number
           pvp_nuevo?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "producto_precios_cambiado_por_fkey"
+            columns: ["cambiado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_precios_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       productos: {
         Row: {

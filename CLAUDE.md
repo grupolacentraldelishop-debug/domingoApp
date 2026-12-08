@@ -109,7 +109,8 @@ valor_a_transferir = max(0, balance_real)
 │   ├── calculos.ts          # Réplica TS de triggers financieros (solo para UI)
 │   ├── reporte-marca.ts     # Arma el reporte por marca: ventas agrupadas + inventario sobrante
 │   ├── reporte-marca-archivos.ts # Genera PDF (jspdf) y Excel (xlsx) del reporte; se importa dinámicamente
-│   ├── utils.ts             # Helpers genéricos (cn, formatCurrency, etc.)
+│   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
+│   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
 │   └── supabase/
 │       ├── client.ts        # createBrowserClient (Client Components)
 │       ├── server.ts        # createServerClient (Server Components / Actions)
@@ -122,7 +123,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0003_boleta_estado_anulacion.sql
 │   │   ├── 0004_facturacion_excluir_anuladas.sql
 │   │   ├── 0005_vistas_security_invoker.sql   # Las vistas aplican el RLS de quien consulta
-│   │   └── 0006_equipo_espacios_auditoria.sql # Roles admin/vendedora/pendiente, Vitrina, registro de quién
+│   │   ├── 0006_equipo_espacios_auditoria.sql # Roles admin/vendedora/pendiente, Vitrina, registro de quién
+│   │   └── 0007_perfiles_visibles_equipo.sql  # Admins y vendedoras ven los nombres del resto del equipo
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -250,7 +252,8 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Reportes y liquidación por marca
 - Reporte por marca descargable en PDF y Excel: ventas agrupadas por producto (con desglose de IVA informativo si la marca tiene IVA) e inventario sobrante para devolver
 - Bulk import de inventario con IA (Claude)
-- Anulación de boletas con devolución de stock
+- Anulación de boletas con devolución de stock, motivo obligatorio, quién y cuándo; vista "Ventas anuladas" (`/eventos/[id]/ventas/anuladas`)
+- Historial de cambios de precio por producto (ficha del producto, tabla `producto_precios`)
 - Historial y detalle de boletas
 - PWA instalable
 - Deploy en Vercel + Supabase cloud

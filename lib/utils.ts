@@ -22,3 +22,18 @@ export function formatDate(d: string | Date): string {
     year: "numeric",
   }).format(date);
 }
+
+export function formatDateTime(d: string | Date): string {
+  const date = typeof d === "string" ? new Date(d) : d;
+  return new Intl.DateTimeFormat("es-EC", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    // 24 h: el formato "p. m." usa espacios distintos en Node y en el navegador
+    // y rompe la hidratación de React.
+    hourCycle: "h23",
+    timeZone: "America/Guayaquil",
+  }).format(date);
+}
