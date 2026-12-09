@@ -5,6 +5,9 @@ import { formatMoney } from "@/lib/utils";
 import { InventarioClient } from "@/components/inventario/InventarioClient";
 import { cargarPromos } from "@/lib/promociones";
 
+// Leer una orden con IA (PDF o foto) puede tardar más que el límite por defecto de Vercel
+export const maxDuration = 60;
+
 export default async function InventarioPage({ params }: { params: { id: string } }) {
   const perfil = await getPerfil();
   if (perfil?.rol !== "admin") redirect(`/eventos/${params.id}/ventas`);

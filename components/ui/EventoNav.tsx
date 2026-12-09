@@ -35,7 +35,7 @@ export function EventoNav({ eventoId, esAdmin }: { eventoId: string; esAdmin: bo
               href={path}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-touch px-1 py-2 text-xs sm:text-sm border-b-2 transition-colors",
+                "flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-touch px-1 py-2 text-xs sm:text-sm border-b-2 transition-colors focus-visible:outline-none focus-visible:bg-peri-100",
                 active
                   ? "border-peri-600 text-peri-800 font-semibold"
                   : "border-transparent text-ink-muted hover:text-ink"

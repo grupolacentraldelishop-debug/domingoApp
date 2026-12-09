@@ -4,12 +4,77 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { X, Upload, AlertTriangle, Info, CheckCircle, Loader2 } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { parsearIngreso, bulkCreateProductos, ParsedProducto } from "@/app/actions/importar";
+import { esValido } from "@/lib/orden-ingreso";
 import { calcularMargenes } from "@/lib/calculos";
 import { formatMoney, cn } from "@/lib/utils";
 
 type Expositor = Pick<Tables<"expositores">, "id" | "nombre" | "comision_dominga" | "tiene_iva">;
 
 type Paso = "subir" | "procesando" | "revision" | "importando" | "listo";
+
+// Vercel corta los requests de más de 4,5 MB
+const MAX_BYTES = 3.9 * 1024 * 1024;
+const LADO_MAX_FOTO = 2000;
+
+/** Achica las fotos para que entren en el límite y se lean más rápido */
+async function prepararArchivo(f: File): Promise<File> {
+  const esImagen = f.type.startsWith("image/");
+  const formatoOk = ["image/png", "image/jpeg", "image/webp"].includes(f.type);
+  if (!esImagen || (formatoOk && f.size <= 1.5 * 1024 * 1024)) return f;
+  const bmp = await createImageBitmap(f);
+  const escala = Math.min(1, LADO_MAX_FOTO / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * escala);
+  canvas.height = Math.round(bmp.height * escala);
+  canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
+  if (!blob) return f;
+  return new File([blob], f.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+}
+
+const mb = (n: number) => (n / 1024 / 1024).toFixed(1).replace(".", ",");
+const celda = "block w-full bg-transparent border-b border-line hover:border-line-strong focus:border-peri-600 focus:outline-none px-0.5 py-1";
+// Límite propio por si el servidor no responde: nunca dejar el "cargando" infinito
+const ESPERA_MAX_MS = 75_000;
+const NO_SE_PUDO_LEER = "No pudimos leer el documento. Intenta de nuevo o súbelo en Excel.";
+
+const dosDecimales = (n: number) => n.toFixed(2).replace(".", ",");
+
+/** Texto que crece hacia abajo en vez de cortarse */
+function TextoCelda({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [props.value]);
+  return <textarea ref={ref} rows={1} className={cn(celda, "resize-none overflow-hidden leading-snug", className)} {...props} />;
+}
+
+/** Precio con $ y dos decimales; al editar muestra el número tal cual */
+function PrecioCelda({ valor, onCambio, label }: { valor: number | null; onCambio: (v: number | null) => void; label: string }) {
+  const [texto, setTexto] = useState<string | null>(null);
+  return (
+    <div className={cn("flex items-center border-b", valor ? "border-line" : "border-amber-600")}>
+      <span className="text-ink-muted" aria-hidden>$</span>
+      <input
+        inputMode="decimal"
+        aria-label={label}
+        placeholder="?"
+        value={texto ?? (valor != null ? dosDecimales(valor) : "")}
+        onFocus={() => setTexto(valor != null ? dosDecimales(valor) : "")}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          const n = Number(e.target.value.replace(/\./g, "").replace(",", "."));
+          onCambio(e.target.value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null);
+        }}
+        onBlur={() => setTexto(null)}
+        className="w-full min-w-0 bg-transparent focus:outline-none px-0.5 py-1 text-right tabular-nums font-medium"
+      />
+    </div>
+  );
+}
 
 interface Props {
   expositor: Expositor;
@@ -57,14 +122,36 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     setPaso("procesando");
     setError(null);
 
-    const fd = new FormData();
-    fd.append("archivo", archivo);
-
-    const result = await parsearIngreso(fd, {
-      nombre: expositor.nombre,
-      tiene_iva: expositor.tiene_iva,
-      comision_dominga: expositor.comision_dominga,
-    }, notas);
+    let result: Awaited<ReturnType<typeof parsearIngreso>>;
+    try {
+      const listo = await prepararArchivo(archivo);
+      if (listo.size > MAX_BYTES) {
+        setError(`El archivo pesa ${mb(listo.size)} MB y el máximo es 3,9 MB. Si es un PDF, divídelo o súbelo en Excel.`);
+        setPaso("subir");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("archivo", listo);
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const limite = new Promise<never>((_, rechazar) => {
+        reloj = setTimeout(() => rechazar(new Error("tiempo agotado")), ESPERA_MAX_MS);
+      });
+      try {
+        result = await Promise.race([
+          parsearIngreso(fd, {
+            nombre: expositor.nombre,
+            tiene_iva: expositor.tiene_iva,
+            comision_dominga: expositor.comision_dominga,
+          }, notas),
+          limite,
+        ]);
+      } finally {
+        clearTimeout(reloj);
+      }
+    } catch {
+      // El servidor cortó la lectura, no respondió a tiempo o se perdió la conexión
+      result = { error: NO_SE_PUDO_LEER };
+    }
 
     if ("error" in result) {
       setError(result.error);
@@ -83,7 +170,12 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     if (validos.length === 0) return;
 
     setPaso("importando");
-    const result = await bulkCreateProductos(validos, expositor.id, eventoId);
+    let result: Awaited<ReturnType<typeof bulkCreateProductos>>;
+    try {
+      result = await bulkCreateProductos(validos, expositor.id, eventoId);
+    } catch {
+      result = { error: "Se perdió la conexión al crear los productos. Revisa el inventario antes de volver a intentar." };
+    }
 
     if ("error" in result) {
       setError(result.error);
@@ -110,7 +202,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
       prev.map((p, i) => {
         if (i !== idx) return p;
         const updated = { ...p, [field]: value };
-        updated.valido = !!updated.descripcion && typeof updated.pvp === "number" && updated.pvp > 0;
+        updated.valido = esValido(updated);
         return updated;
       })
     );
@@ -121,6 +213,21 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
   }
 
   const validCount = productos.filter((p) => p.valido).length;
+  const totales = productos.reduce(
+    (t, p) => {
+      t.cantidad += p.cantidad;
+      if (!p.pvp) return t;
+      const m = calcularMargenes(p.pvp, expositor.comision_dominga, expositor.tiene_iva);
+      t.margenMarca += m.margenMarca;
+      t.margenDominga += m.margenDominga;
+      t.base += m.precioBase;
+      t.iva += m.ivaUnitario;
+      t.pvp += p.pvp;
+      t.valor += p.pvp * p.cantidad;
+      return t;
+    },
+    { cantidad: 0, margenMarca: 0, margenDominga: 0, base: 0, iva: 0, pvp: 0, valor: 0 }
+  );
   const warnCount = productos.filter((p) => !p.valido).length;
 
   return (
@@ -129,7 +236,8 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
       onClick={handleBackdrop}
       onClose={onClose}
       aria-labelledby="importar-titulo"
-      className="modal max-w-2xl"
+      className="modal max-w-2xl data-[revision=true]:max-w-6xl"
+      data-revision={paso === "revision"}
     >
       <div className="flex flex-col min-h-0 flex-1 overflow-hidden rounded-2xl">
         {/* Header */}
@@ -148,7 +256,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
           {paso === "subir" && (
             <div className="space-y-4">
               <p className="text-sm text-ink-muted">
-                Sube una orden de ingreso en CSV, Excel o PDF. Claude extraerá los productos automáticamente.
+                Sube la orden de ingreso en Excel y se lee tal cual. También puedes subir un CSV, un PDF o una foto: en ese caso Claude extrae los productos.
               </p>
 
               {/* Dropzone */}
@@ -166,7 +274,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                 <input
                   ref={fileRef}
                   type="file"
-                  accept=".csv,.xlsx,.xls,.pdf"
+                  accept=".csv,.xlsx,.xls,.pdf,image/*"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -183,7 +291,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                   <div className="space-y-2">
                     <Upload className="w-8 h-8 text-ink-subtle mx-auto" />
                     <p className="text-sm font-medium">Arrastra aquí o haz clic para seleccionar</p>
-                    <p className="text-xs text-ink-muted">CSV · Excel (.xlsx) · PDF</p>
+                    <p className="text-xs text-ink-muted">Excel (.xlsx) · CSV · PDF · Foto</p>
                   </div>
                 )}
               </div>
@@ -198,7 +306,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                   onChange={(e) => setNotas(e.target.value)}
                   rows={2}
                   placeholder='Ej: "Los precios están sin IVA" · "Orden de ingreso mayo 2026"'
-                  className="w-full text-sm rounded-lg border border-line px-3 py-2 focus:outline-none focus:ring-1 focus:ring-rose-300 resize-none"
+                  className="w-full text-sm rounded-lg border border-line px-3 py-2 focus:outline-none focus:ring-2 focus:ring-peri-600 resize-none"
                 />
               </div>
 
@@ -214,7 +322,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                   !archivo && "opacity-40 cursor-not-allowed"
                 )}
               >
-                Procesar documento →
+                {error ? "Reintentar" : "Procesar documento →"}
               </button>
             </div>
           )}
@@ -222,12 +330,12 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
           {/* ── PASO: PROCESANDO ── */}
           {(paso === "procesando" || paso === "importando") && (
             <div className="py-12 text-center space-y-3">
-              <Loader2 className="w-8 h-8 animate-spin text-rose-500 mx-auto" />
+              <Loader2 className="w-8 h-8 animate-spin text-peri-600 mx-auto" />
               <p className="text-sm font-medium">
                 {paso === "procesando" ? "Leyendo documento con IA…" : "Creando productos…"}
               </p>
               <p className="text-xs text-ink-muted">
-                {paso === "procesando" ? "Esto puede tomar unos segundos." : ""}
+                {paso === "procesando" ? "Una orden en Excel tarda segundos; un PDF o una foto, hasta un minuto." : ""}
               </p>
             </div>
           )}
@@ -237,7 +345,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
             <div className="space-y-4">
               {/* Notas del parser */}
               {notasParser && (
-                <div className="flex gap-2 bg-blue-50 text-blue-800 rounded-lg px-4 py-3 text-sm">
+                <div className="flex gap-2 bg-peri-50 text-peri-800 rounded-lg px-4 py-3 text-sm">
                   <Info className="w-4 h-4 shrink-0 mt-0.5" />
                   <p>{notasParser}</p>
                 </div>
@@ -256,87 +364,101 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                 </div>
               )}
 
-              {/* Tabla */}
+              {/* Tabla: mismas columnas y orden que la orden de ingreso */}
               <div className="overflow-x-auto -mx-5 px-5">
-                <table className="w-full text-xs min-w-[560px]">
+                <table className={cn("w-full text-sm", expositor.tiene_iva ? "min-w-[1080px]" : "min-w-[900px]")}>
                   <thead>
-                    <tr className="text-left text-ink-subtle border-b border-line">
-                      <th className="py-1.5 pr-2 w-5"></th>
-                      <th className="py-1.5 pr-3 w-20">Código</th>
-                      <th className="py-1.5 pr-3">Descripción</th>
-                      <th className="py-1.5 pr-3 w-20">PVP</th>
-                      <th className="py-1.5 pr-3 w-16">Cant.</th>
-                      <th className="py-1.5 pr-3 w-24 text-right">Margen marca</th>
-                      <th className="py-1.5 w-6"></th>
+                    <tr className="text-left text-xs text-ink-muted border-b border-line align-bottom">
+                      <th className="py-2 pr-2 w-6"><span className="sr-only">Estado</span></th>
+                      <th className="py-2 pr-3 w-10">Item</th>
+                      <th className="py-2 pr-3 min-w-[170px]">Código</th>
+                      <th className="py-2 pr-3 min-w-[180px]">Foto/descripción</th>
+                      <th className="py-2 pr-3 min-w-[150px]">Nombre</th>
+                      <th className="py-2 pr-3 w-20 text-right">Cantidad</th>
+                      <th className="py-2 pr-3 w-24 text-right">Margen marca {100 - expositor.comision_dominga}%</th>
+                      <th className="py-2 pr-3 w-24 text-right">Margen Dominga {expositor.comision_dominga}%</th>
+                      {expositor.tiene_iva && (
+                        <>
+                          <th className="py-2 pr-3 w-24 text-right">Precio sin IVA</th>
+                          <th className="py-2 pr-3 w-20 text-right">IVA</th>
+                        </>
+                      )}
+                      <th className="py-2 pr-3 w-28 text-right">{expositor.tiene_iva ? "PVP + IVA" : "PVP"}</th>
+                      <th className="py-2 w-10"><span className="sr-only">Quitar</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {productos.map((p, i) => {
-                      const margenes = p.pvp ? calcularMargenes(p.pvp, expositor.comision_dominga, expositor.tiene_iva) : null;
+                      const m = p.pvp ? calcularMargenes(p.pvp, expositor.comision_dominga, expositor.tiene_iva) : null;
+                      const fila = `fila ${i + 1}`;
                       return (
-                        <tr key={i} className={cn(!p.valido && "bg-amber-50")}>
-                          <td className="py-2 pr-2">
-                            {p.valido
-                              ? <span className="text-emerald-700">✓</span>
-                              : <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
-                            }
+                        <tr key={i} className={cn("align-top", !p.valido && "bg-amber-50")}>
+                          <td className="py-2.5 pr-2">
+                            {p.valido ? (
+                              <span className="text-emerald-700" aria-label="Lista">✓</span>
+                            ) : (
+                              <AlertTriangle className="w-4 h-4 text-amber-700" aria-label="Falta nombre o precio" />
+                            )}
                           </td>
-                          <td className="py-2 pr-3">
-                            <input
+                          <td className="py-2.5 pr-3 tabular-nums text-ink-muted">{i + 1}</td>
+                          <td className="py-1.5 pr-3">
+                            <TextoCelda
                               value={p.codigo ?? ""}
                               onChange={(e) => updateProducto(i, "codigo", e.target.value || null)}
                               placeholder="—"
-                              className="w-full bg-transparent border-b border-transparent hover:border-line focus:border-rose-300 focus:outline-none px-0.5"
+                              aria-label={`Código, ${fila}`}
                             />
                           </td>
-                          <td className="py-2 pr-3">
-                            <input
-                              value={p.descripcion}
-                              onChange={(e) => updateProducto(i, "descripcion", e.target.value)}
-                              className={cn(
-                                "w-full bg-transparent border-b border-transparent hover:border-line focus:border-rose-300 focus:outline-none px-0.5",
-                                !p.descripcion && "border-amber-300"
-                              )}
+                          <td className="py-1.5 pr-3">
+                            <TextoCelda
+                              value={p.detalle}
+                              onChange={(e) => updateProducto(i, "detalle", e.target.value)}
+                              aria-label={`Foto/descripción, ${fila}`}
                             />
                           </td>
-                          <td className="py-2 pr-3">
-                            <input
-                              type="number"
-                              value={p.pvp ?? ""}
-                              min={0}
-                              step="0.01"
-                              onChange={(e) => {
-                                const v = parseFloat(e.target.value);
-                                updateProducto(i, "pvp", isNaN(v) ? null : v);
-                              }}
-                              placeholder="?"
-                              className={cn(
-                                "w-full bg-transparent border-b border-transparent hover:border-line focus:border-rose-300 focus:outline-none px-0.5",
-                                !p.pvp && "border-amber-300"
-                              )}
+                          <td className="py-1.5 pr-3">
+                            <TextoCelda
+                              value={p.nombre}
+                              onChange={(e) => updateProducto(i, "nombre", e.target.value)}
+                              aria-label={`Nombre, ${fila}`}
+                              className={cn(!p.nombre && !p.detalle && "border-amber-600")}
                             />
                           </td>
-                          <td className="py-2 pr-3">
+                          <td className="py-1.5 pr-3">
                             <input
                               type="number"
+                              inputMode="numeric"
                               value={p.cantidad}
                               min={1}
                               step={1}
+                              aria-label={`Cantidad, ${fila}`}
                               onChange={(e) => {
                                 const v = parseInt(e.target.value, 10);
                                 if (!isNaN(v) && v > 0) updateProducto(i, "cantidad", v);
                               }}
-                              className="w-full bg-transparent border-b border-transparent hover:border-line focus:border-rose-300 focus:outline-none px-0.5"
+                              className={cn(celda, "text-right tabular-nums")}
                             />
                           </td>
-                          <td className="py-2 pr-3 text-right text-ink-muted">
-                            {margenes ? formatMoney(margenes.margenMarca) : "—"}
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.margenMarca) : "—"}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.margenDominga) : "—"}</td>
+                          {expositor.tiene_iva && (
+                            <>
+                              <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.precioBase) : "—"}</td>
+                              <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.ivaUnitario) : "—"}</td>
+                            </>
+                          )}
+                          <td className="py-1.5 pr-3">
+                            <PrecioCelda
+                              valor={p.pvp}
+                              onCambio={(v) => updateProducto(i, "pvp", v)}
+                              label={`${expositor.tiene_iva ? "PVP + IVA" : "PVP"} en dólares, ${fila}`}
+                            />
                           </td>
-                          <td className="py-2">
+                          <td className="py-0.5">
                             <button
                               onClick={() => removeProducto(i)}
                               className="btn-icon hover:text-rose-700"
-                              aria-label="Quitar esta fila"
+                              aria-label={`Quitar ${fila}`}
                             >
                               <X className="w-4 h-4" />
                             </button>
@@ -345,8 +467,35 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                       );
                     })}
                   </tbody>
+                  {productos.length > 0 && (
+                    <tfoot>
+                      {/* Igual que la fila TOTAL del Excel: suma de cada columna */}
+                      <tr className="border-t-2 border-line-strong font-semibold tabular-nums">
+                        <td />
+                        <td />
+                        <td />
+                        <td />
+                        <td className="py-2.5 pr-3">TOTAL</td>
+                        <td className="py-2.5 pr-3 text-right">{totales.cantidad}</td>
+                        <td className="py-2.5 pr-3 text-right">{formatMoney(totales.margenMarca)}</td>
+                        <td className="py-2.5 pr-3 text-right">{formatMoney(totales.margenDominga)}</td>
+                        {expositor.tiene_iva && (
+                          <>
+                            <td className="py-2.5 pr-3 text-right">{formatMoney(totales.base)}</td>
+                            <td className="py-2.5 pr-3 text-right">{formatMoney(totales.iva)}</td>
+                          </>
+                        )}
+                        <td className="py-2.5 pr-3 text-right">{formatMoney(totales.pvp)}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
+              <p className="text-xs text-ink-muted">
+                Los montos son por unidad, como en el Excel. Valor total de la mercadería (PVP × cantidad):{" "}
+                <span className="font-medium text-ink tabular-nums">{formatMoney(totales.valor)}</span>. Se guarda como “Nombre – Foto/descripción”.
+              </p>
 
               {productos.length === 0 && (
                 <p className="text-sm text-ink-muted text-center py-4">
@@ -383,13 +532,13 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                   {warnCount > 0 && <span className="text-amber-700">{warnCount} con advertencias</span>}
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={handleReset} className="btn-secondary text-sm">
+                  <button onClick={handleReset} className="btn-secondary text-sm whitespace-nowrap">
                     ← Volver
                   </button>
                   <button
                     onClick={handleImportar}
                     disabled={validCount === 0}
-                    className={cn("btn-primary text-sm", validCount === 0 && "opacity-40 cursor-not-allowed")}
+                    className={cn("btn-primary text-sm whitespace-nowrap", validCount === 0 && "opacity-40 cursor-not-allowed")}
                   >
                     Importar {validCount > 0 ? `${validCount} productos` : ""} →
                   </button>
@@ -398,7 +547,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
             )}
             {paso === "listo" && (
               <>
-                <button onClick={handleReset} className="btn-secondary text-sm">
+                <button onClick={handleReset} className="btn-secondary text-sm whitespace-nowrap">
                   Importar otra orden
                 </button>
                 <button onClick={onClose} className="btn-primary text-sm">

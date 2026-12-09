@@ -177,6 +177,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── pagos.ts             # Reparto propuesto de un pago entre liquidaciones y textos del desglose
 │   ├── gastos.ts            # Estado y saldo de un gasto, avance de cuotas, meses
 │   ├── cuentas.ts           # Debería haber por cuenta, deuda por marca, cobrado por método
+│   ├── orden-ingreso.ts     # Lee la orden de ingreso (Excel/CSV) sin IA; nombre + detalle → descripción
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -338,7 +339,7 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Módulo de ventas con protección de stock concurrente
 - Reportes y liquidación por marca
 - Reporte por marca descargable en PDF y Excel: ventas agrupadas por producto (con desglose de IVA informativo si la marca tiene IVA) e inventario sobrante para devolver
-- Bulk import de inventario con IA (Claude)
+- Importar inventario: la "Orden de ingreso" en Excel/CSV se lee directo con `lib/orden-ingreso.ts` (mismas columnas, orden y fila TOTAL que el Excel, sin IA). PDF, fotos y tablas con otro formato se leen con Claude (`app/actions/importar.ts`). La página de inventario tiene `maxDuration = 60`, las Server Actions aceptan hasta 4 MB (`next.config.mjs`), las fotos se achican en el celular y el modal corta a los 75 s con mensaje y "Reintentar"
 - Anulación de boletas con devolución de stock, motivo obligatorio, quién y cuándo; vista "Ventas anuladas" (`/eventos/[id]/ventas/anuladas`)
 - Historial de cambios de precio por producto (ficha del producto, tabla `producto_precios`)
 - Caja (`/eventos/[id]/caja`): resumen por día, cierre de caja con fondo inicial y diferencia (RPC `cerrar_caja`, tabla `cierres_caja`), verificación de transferencias con n.º de comprobante (RPC `verificar_transferencia`)
@@ -358,7 +359,6 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Deploy en Vercel + Supabase cloud
 
 ### Pendiente / no implementado
-- **Import CSV de inventario en bulk**: actualmente el bulk import lee el archivo con IA; no hay import directo por CSV estructurado.
 - **Variables de entorno en Preview de Vercel**: solo están configuradas Production y Development. Preview requiere especificar un branch de git.
 
 ### Problemas conocidos / cosas frágiles
