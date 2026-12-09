@@ -9,12 +9,9 @@ import Papa from "papaparse";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { descripcionProducto, esValido, leerOrdenIngreso, type FilaIngreso, type LecturaOrden } from "@/lib/orden-ingreso";
 
-export interface ParsedProducto {
-  codigo: string | null;
-  descripcion: string;
-  pvp: number | null;
-  cantidad: number;
+export interface ParsedProducto extends FilaIngreso {
   valido: boolean;
 }
 
@@ -30,18 +27,29 @@ interface ExpositorData {
   comision_dominga: number;
 }
 
+const IMAGENES: Record<string, "image/png" | "image/jpeg" | "image/webp" | "image/gif"> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
 function buildPrompt(expositor: ExpositorData, notasUsuario: string): string {
   const ivaLabel = expositor.tiene_iva ? "Con IVA 15% incluido en el PVP" : "Sin IVA";
   return `Eres un asistente para la aplicación Dominga que gestiona pop-ups de marcas en Ecuador.
 
 Marca: "${expositor.nombre}" | IVA: ${ivaLabel} | Comisión Dominga: ${expositor.comision_dominga}%${notasUsuario ? `\nNotas del usuario: "${notasUsuario}"` : ""}
 
-Analiza este documento de ingreso de inventario y registra los productos con la herramienta ${TOOL_NAME}. En "notas" deja un breve resumen de qué se encontró y cualquier discrepancia con la marca.
+Analiza este documento de ingreso de inventario y registra los productos con la herramienta ${TOOL_NAME}, en el mismo orden en que aparecen. En "notas" deja un breve resumen de qué se encontró y cualquier discrepancia con la marca.
 
 Reglas importantes:
-- pvp es el precio de venta al público en dólares (número positivo)
-- Si el documento indica precios SIN IVA y la marca tiene IVA 15%, calcula pvp = precio_sin_iva * 1.15 y redondea a 2 decimales
+- nombre es el nombre del producto (columna "Nombre" en la orden de Dominga)
+- detalle es la descripción: color, talla, material (columna "foto/descripción"); cadena vacía si no hay
+- pvp es el precio final al público en dólares (número positivo). Si hay columna "PVP + IVA", usa esa
+- Si el documento indica solo precios SIN IVA y la marca tiene IVA 15%, calcula pvp = precio_sin_iva * 1.15 y redondea a 2 decimales
 - Si no puedes determinar el pvp con certeza, usa null y menciona el producto en advertencias
+- Ignora filas de ejemplo y de totales
 - Detecta si algún nombre de marca en el documento no coincide con "${expositor.nombre}" y advierte
 - Si no se especifica cantidad, usa 1
 - Incluye todos los productos encontrados aunque tengan datos incompletos
@@ -64,11 +72,12 @@ const registrarInventarioTool: Anthropic.Tool = {
           type: "object",
           properties: {
             codigo: { type: ["string", "null"], description: "SKU o referencia; null si no existe" },
-            descripcion: { type: "string" },
-            pvp: { type: ["number", "null"], description: "Precio de venta al público en dólares" },
+            nombre: { type: "string", description: "Nombre del producto" },
+            detalle: { type: "string", description: "Color, talla, material u otra descripción; vacío si no hay" },
+            pvp: { type: ["number", "null"], description: "Precio final al público en dólares" },
             cantidad: { type: "number" },
           },
-          required: ["codigo", "descripcion", "pvp", "cantidad"],
+          required: ["codigo", "nombre", "detalle", "pvp", "cantidad"],
         },
       },
       advertencias: { type: "array", items: { type: "string" } },
@@ -82,6 +91,8 @@ const respuestaSchema = z.object({
   productos: z.array(
     z.object({
       codigo: z.string().nullish(),
+      nombre: z.string().nullish(),
+      detalle: z.string().nullish(),
       descripcion: z.string().nullish(),
       pvp: z.number().nullish(),
       cantidad: z.number().nullish(),
@@ -91,23 +102,38 @@ const respuestaSchema = z.object({
   notas: z.string().nullish(),
 });
 
+function conValidez(l: LecturaOrden): ParseResultado {
+  return { ...l, productos: l.productos.map((p) => ({ ...p, valido: esValido(p) })) };
+}
+
 function normalizarRespuesta(input: unknown): ParseResultado | { error: string } {
   const parsed = respuestaSchema.safeParse(input);
   if (!parsed.success) return { error: "La respuesta de Claude no tiene el formato esperado. Intenta de nuevo." };
 
-  const productos: ParsedProducto[] = parsed.data.productos.map((p) => ({
-    codigo: p.codigo ?? null,
-    descripcion: p.descripcion ?? "",
-    pvp: p.pvp ?? null,
-    cantidad: p.cantidad != null && p.cantidad > 0 ? Math.round(p.cantidad) : 1,
-    valido: !!p.descripcion && p.pvp != null && p.pvp > 0,
-  }));
-
-  return {
-    productos,
+  return conValidez({
+    productos: parsed.data.productos.map((p) => ({
+      codigo: p.codigo ?? null,
+      nombre: p.nombre ?? p.descripcion ?? "",
+      detalle: p.detalle ?? "",
+      pvp: p.pvp != null && p.pvp > 0 ? Math.round(p.pvp * 100) / 100 : null,
+      cantidad: p.cantidad != null && p.cantidad > 0 ? Math.round(p.cantidad) : 1,
+    })),
     advertencias: parsed.data.advertencias ?? [],
     notas: parsed.data.notas ?? "",
-  };
+  });
+}
+
+/** Filas de la primera hoja (Excel) o del CSV, tal como están */
+async function leerTabla(archivo: File, extension: string): Promise<unknown[][]> {
+  if (extension === "csv") {
+    const result = Papa.parse<unknown[]>(await archivo.text(), { skipEmptyLines: true });
+    return result.data;
+  }
+  const workbook = XLSX.read(await archivo.arrayBuffer(), { type: "array" });
+  const sheetName = workbook.SheetNames[0];
+  const sheet = sheetName ? workbook.Sheets[sheetName] : undefined;
+  if (!sheet) throw new Error("El archivo Excel no tiene hojas");
+  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, blankrows: false, defval: null });
 }
 
 export async function parsearIngreso(
@@ -118,55 +144,43 @@ export async function parsearIngreso(
   const archivo = formData.get("archivo") as File | null;
   if (!archivo) return { error: "No se recibió ningún archivo" };
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return { error: "ANTHROPIC_API_KEY no configurada en el servidor" };
-
-  const client = new Anthropic({ apiKey });
-  const prompt = buildPrompt(expositor, notasUsuario);
-  const nombre = archivo.name.toLowerCase();
+  const extension = archivo.name.toLowerCase().split(".").pop() ?? "";
+  const imagen = IMAGENES[extension];
+  const tabla = extension === "csv" || extension === "xlsx" || extension === "xls";
+  if (!imagen && !tabla && extension !== "pdf") {
+    return { error: "Ese tipo de archivo no se puede leer. Sube un Excel, CSV, PDF o una foto (JPG o PNG)." };
+  }
 
   try {
-    let messages: Anthropic.MessageParam[];
+    let filas: unknown[][] | null = null;
+    if (tabla) {
+      filas = await leerTabla(archivo, extension);
+      // La orden de ingreso de Dominga se lee directo: es exacto y no depende de la IA
+      const directo = leerOrdenIngreso(filas, {
+        nombre: expositor.nombre,
+        tieneIva: expositor.tiene_iva,
+        comision: expositor.comision_dominga,
+      });
+      if (directo && directo.productos.length > 0) return conValidez(directo);
+    }
 
-    if (nombre.endsWith(".pdf")) {
-      const buffer = await archivo.arrayBuffer();
-      const base64 = Buffer.from(buffer).toString("base64");
-      messages = [
-        {
-          role: "user",
-          content: [
-            {
-              type: "document",
-              source: { type: "base64", media_type: "application/pdf", data: base64 },
-            },
-            { type: "text", text: prompt },
-          ],
-        },
-      ];
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) return { error: "ANTHROPIC_API_KEY no configurada en el servidor" };
+    // Por debajo del límite de la función en Vercel, para poder avisar en vez de cortarse
+    const client = new Anthropic({ apiKey, timeout: 50_000, maxRetries: 0 });
+    const prompt = buildPrompt(expositor, notasUsuario);
+
+    let content: Anthropic.MessageParam["content"];
+    if (filas) {
+      const csv = filas.map((r) => r.map((v) => (v == null ? "" : String(v).replace(/[\r\n]+/g, " "))).join(" | ")).join("\n");
+      content = `${prompt}\n\nContenido del documento (una fila por línea, columnas separadas por |):\n${csv}`;
     } else {
-      let tabularText: string;
-
-      if (nombre.endsWith(".csv")) {
-        const text = await archivo.text();
-        const result = Papa.parse(text, { header: true, skipEmptyLines: true });
-        tabularText = JSON.stringify(result.data, null, 2);
-      } else {
-        // Excel (.xlsx / .xls)
-        const buffer = await archivo.arrayBuffer();
-        const workbook = XLSX.read(buffer, { type: "array" });
-        const sheetName = workbook.SheetNames[0];
-        if (!sheetName) throw new Error("El archivo Excel no tiene hojas");
-        const sheet = workbook.Sheets[sheetName];
-        if (!sheet) throw new Error("No se pudo leer la hoja del archivo Excel");
-        const data = XLSX.utils.sheet_to_json(sheet);
-        tabularText = JSON.stringify(data, null, 2);
-      }
-
-      messages = [
-        {
-          role: "user",
-          content: `${prompt}\n\nContenido del documento (JSON tabular):\n\`\`\`json\n${tabularText}\n\`\`\``,
-        },
+      const data = Buffer.from(await archivo.arrayBuffer()).toString("base64");
+      content = [
+        imagen
+          ? { type: "image", source: { type: "base64", media_type: imagen, data } }
+          : { type: "document", source: { type: "base64", media_type: "application/pdf", data } },
+        { type: "text", text: prompt },
       ];
     }
 
@@ -175,7 +189,7 @@ export async function parsearIngreso(
       max_tokens: 16000,
       tools: [registrarInventarioTool],
       tool_choice: { type: "tool", name: TOOL_NAME },
-      messages,
+      messages: [{ role: "user", content }],
     });
 
     if (response.stop_reason === "max_tokens") {
@@ -189,11 +203,14 @@ export async function parsearIngreso(
     if (!toolUse) return { error: "No se pudieron extraer productos del documento. Intenta de nuevo." };
     return normalizarRespuesta(toolUse.input);
   } catch (err) {
-    await registrarError("leer documento con IA", err);
+    await registrarError("leer documento con IA", err, { detalle: { archivo: extension, kb: Math.round(archivo.size / 1024) } });
+    if (err instanceof Anthropic.APIConnectionTimeoutError) {
+      return { error: "El documento se demoró demasiado en leerse. Si es un PDF largo, divídelo en partes; si es una orden en Excel, súbela en Excel en vez de PDF." };
+    }
     return {
       error: esErrorDeRed(err)
         ? "No hay conexión para leer el documento. Revisa el internet e intenta de nuevo."
-        : "No se pudo leer el documento. Intenta de nuevo o prueba con otro formato (Excel, CSV o PDF).",
+        : "No se pudo leer el documento. Intenta de nuevo o prueba con otro formato (Excel, CSV, PDF o foto).",
     };
   }
 }
@@ -203,16 +220,17 @@ export async function bulkCreateProductos(
   expositorId: string,
   eventoId: string
 ): Promise<{ creados: number } | { error: string }> {
-  if (items.length === 0) return { error: "No hay productos para importar" };
+  const validos = items.filter(esValido);
+  if (validos.length === 0) return { error: "No hay productos para importar" };
 
   const supabase = createClient();
 
-  const rows = items.map((p) => ({
+  const rows = validos.map((p) => ({
     expositor_id: expositorId,
-    descripcion: p.descripcion,
-    codigo: p.codigo ?? null,
+    descripcion: descripcionProducto(p),
+    codigo: p.codigo?.trim() || null,
     pvp: p.pvp!,
-    cantidad: p.cantidad,
+    cantidad: Math.max(1, Math.round(p.cantidad)),
   }));
 
   const { error } = await supabase.from("productos").insert(rows);

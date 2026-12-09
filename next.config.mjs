@@ -10,7 +10,10 @@ const pwa = withPWA({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  experimental: {},
+  experimental: {
+    // Fotos y PDFs de órdenes de ingreso; Vercel no acepta más de 4,5 MB por request
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
