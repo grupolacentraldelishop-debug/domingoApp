@@ -40,7 +40,7 @@ export function mensajeAmigable(error: ErrorLike): string {
   }
   // Reglas de los cortes: el mensaje de la base ya es claro
   const corte = msg.match(
-    /(La venta ya está en otro corte|Venta cerrada en un corte: registra un ajuste|La venta está en un corte y no se puede borrar|La liquidación ya tiene pagos o se sumó a otro corte|El saldo ya se sumó a otro corte|La marca debe este saldo: queda para el siguiente corte|Las marcas de este pop-up ya se pagaron fuera de la app|Los cortes de la Vitrina empiezan en diciembre de 2026|Ese mes todavía no empieza|Monto de ajuste inválido)/
+    /(La venta ya está en otro corte|Venta cerrada en un corte: registra un ajuste|La venta está en un corte y no se puede borrar|La liquidación ya tiene pagos o se sumó a otro corte|El saldo ya se sumó a otro corte|La marca debe este saldo: queda para el siguiente corte|Las marcas de este pop-up ya se pagaron fuera de la app|Los cortes de la Vitrina empiezan en diciembre de 2026|Ese mes todavía no empieza|Monto de ajuste inválido|El monto del pago debe ser mayor a cero|La fecha del pago no puede ser futura|Elige qué liquidaciones cubre el pago|La liquidación no es de esta marca|El saldo de esa liquidación ya se sumó a otro corte|El pago supera lo que falta pagar de la liquidación|El reparto del pago no suma el monto del pago|Escribe el motivo de la anulación|El pago ya estaba anulado|La liquidación tiene pagos registrados \(aunque estén anulados\): no se puede deshacer)/
   );
   if (corte) return `${corte[1]}.`;
   if (code === "42501" || /no autorizado|sin permisos|permission denied|row-level security/i.test(msg)) {

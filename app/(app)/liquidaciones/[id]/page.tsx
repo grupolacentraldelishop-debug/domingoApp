@@ -59,6 +59,19 @@ export default async function LiquidacionPage({ params }: { params: { id: string
     ]);
 
   const ventas = (ventasRaw ?? []) as unknown as VentaRaw[];
+  const { data: aplicaciones } = await supabase
+    .from("pago_aplicaciones")
+    .select("monto, pagos_marca(id, fecha, metodo, comprobante, anulado_at)")
+    .eq("liquidacion_id", l.id);
+  const pagos = (aplicaciones ?? [])
+    .map((a) => {
+      const p = a.pagos_marca as { id: string; fecha: string; metodo: string; comprobante: string | null; anulado_at: string | null } | null;
+      return p
+        ? { id: p.id, fecha: p.fecha, monto: a.monto, metodo: p.metodo, comprobante: p.comprobante, anulado: !!p.anulado_at }
+        : null;
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null)
+    .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   const otros = Array.from(new Set(ventas.map((v) => v.evento_id).filter((id) => id !== l.evento_id)));
   const { data: espacios } = otros.length
     ? await supabase.from("eventos").select("id, nombre").in("id", otros)
@@ -143,6 +156,8 @@ export default async function LiquidacionPage({ params }: { params: { id: string
             facturaFecha: l.factura_fecha,
             facturaArchivo: l.factura_archivo,
             editable,
+            marcaId: l.marca_id,
+            montoPagado: l.monto_pagado,
           }}
           datos={datos}
           cargos={cargos ?? []}
@@ -157,6 +172,7 @@ export default async function LiquidacionPage({ params }: { params: { id: string
             saldo: Math.round((a.monto_final - a.monto_pagado) * 100) / 100,
           }))}
           destino={destino ? { id: destino.id, periodo: periodoTexto(destino) } : null}
+          pagos={pagos}
         />
       </main>
     </>

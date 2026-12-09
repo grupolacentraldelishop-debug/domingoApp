@@ -512,6 +512,95 @@ export type Database = {
           },
         ]
       }
+      pagos_marca: {
+        Row: {
+          anulado_at: string | null
+          anulado_por: string | null
+          comprobante: string | null
+          creado_por: string | null
+          created_at: string
+          fecha: string
+          id: string
+          marca_id: string
+          metodo: string
+          monto: number
+          motivo_anulacion: string | null
+          nota: string | null
+        }
+        Insert: {
+          anulado_at?: string | null
+          anulado_por?: string | null
+          comprobante?: string | null
+          creado_por?: string | null
+          created_at?: string
+          fecha: string
+          id?: string
+          marca_id: string
+          metodo: string
+          monto: number
+          motivo_anulacion?: string | null
+          nota?: string | null
+        }
+        Update: {
+          anulado_at?: string | null
+          anulado_por?: string | null
+          comprobante?: string | null
+          creado_por?: string | null
+          created_at?: string
+          fecha?: string
+          id?: string
+          marca_id?: string
+          metodo?: string
+          monto?: number
+          motivo_anulacion?: string | null
+          nota?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagos_marca_marca_id_fkey"
+            columns: ["marca_id"]
+            isOneToOne: false
+            referencedRelation: "marcas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pago_aplicaciones: {
+        Row: {
+          id: string
+          liquidacion_id: string
+          monto: number
+          pago_id: string
+        }
+        Insert: {
+          id?: string
+          liquidacion_id: string
+          monto: number
+          pago_id: string
+        }
+        Update: {
+          id?: string
+          liquidacion_id?: string
+          monto?: number
+          pago_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pago_aplicaciones_pago_id_fkey"
+            columns: ["pago_id"]
+            isOneToOne: false
+            referencedRelation: "pagos_marca"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pago_aplicaciones_liquidacion_id_fkey"
+            columns: ["liquidacion_id"]
+            isOneToOne: false
+            referencedRelation: "liquidaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       liquidacion_cargos: {
         Row: {
           concepto: string
@@ -1157,6 +1246,22 @@ export type Database = {
       }
       deshacer_corte: {
         Args: { p_liquidacion_id: string }
+        Returns: undefined
+      }
+      registrar_pago_marca: {
+        Args: {
+          p_marca_id: string
+          p_fecha: string
+          p_monto: number
+          p_metodo: string
+          p_comprobante: string
+          p_nota: string
+          p_aplicaciones: Json
+        }
+        Returns: string
+      }
+      anular_pago_marca: {
+        Args: { p_pago_id: string; p_motivo: string }
         Returns: undefined
       }
       agregar_ajuste: {

@@ -68,6 +68,13 @@ valor_a_transferir = max(0, balance_real)
 - Facturas de la marca: estado, número, fecha y archivo en el bucket privado `facturas` (solo admins, URL firmada).
 - `lib/liquidaciones.ts` replica el cálculo para la vista previa (`previsualizarCorte`) y arma el reporte; `lib/liquidacion-pdf.ts` genera el PDF para la marca (import dinámico).
 
+### Pagos a marcas (desde `0015_pagos_marca.sql`)
+
+- Un pago (`pagos_marca`: fecha, monto, método transferencia/efectivo, comprobante, nota) se reparte entre una o varias liquidaciones de la misma marca (`pago_aplicaciones`). Se registra con `registrar_pago_marca`, que exige que el reparto sume el monto y que ninguna liquidación reciba más de lo que le falta.
+- `liquidaciones.monto_pagado` y `pago_estado` (`parcial` / `pagado`) se recalculan con cada pago. Una liquidación con pagos ya no es editable: descuentos y ajustes nuevos van al siguiente corte.
+- Los pagos no se borran: `anular_pago_marca` los marca como anulados con motivo y devuelve lo pagado a pendiente. Una liquidación con pagos (aunque estén anulados) no se puede deshacer.
+- La app propone el reparto de lo más antiguo a lo más nuevo (`lib/pagos.ts`), o primero la liquidación desde la que se abrió ("Registrar pago" en su detalle lleva a `/marcas/[id]?pagar=<liquidación>`).
+
 ### Réplica TypeScript
 
 `lib/calculos.ts` replica esta lógica para previews en formularios. La fuente de verdad es la base de datos (triggers). Si hay divergencia, gana la DB.
@@ -134,6 +141,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── caja/                # CierreCaja, DescargasCaja
 │   ├── promociones/         # PromocionesClient, PromocionFormModal, PromoTag
 │   ├── liquidaciones/       # CortesClient, LiquidacionDetalle (ajustes, factura, PDF), EstadoChips
+│   ├── pagos/               # PagosMarca: registrar pago con reparto, historial, anular y avisar por WhatsApp
 │   └── reportes/            # LiquidacionCard, GastosPanel, ExportCSV, ReporteMarcaAcciones, VentasMarcaModal
 ├── lib/
 │   ├── calculos.ts          # Réplica TS de triggers financieros (solo para UI)
@@ -149,6 +157,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── productos-propios.ts # Margen (precio − costo) y ganancia por producto propio
 │   ├── liquidaciones.ts     # Meses cerrables, vista previa del corte y datos del reporte para la marca
 │   ├── liquidacion-pdf.ts   # PDF de la liquidación (jspdf); se importa dinámicamente
+│   ├── pagos.ts             # Reparto propuesto de un pago entre liquidaciones y textos del desglose
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -172,7 +181,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0011_promociones.sql               # promociones, promocion_productos, ventas.descuento/promocion_id, liquidacion_marca.total_descuento
 │   │   ├── 0012_marcas.sql                    # marcas (una ficha por marca real), expositores.marca_id, unir_marcas()
 │   │   ├── 0013_productos_propios.sql         # marcas.es_dominga, productos.costo_unitario, producto_costos, ventas.costo_unitario
-│   │   └── 0014_liquidaciones.sql             # liquidaciones, cargos, ajustes, ventas.liquidacion_id, cerrar_evento, cerrar_mes_vitrina, bucket facturas
+│   │   ├── 0014_liquidaciones.sql             # liquidaciones, cargos, ajustes, ventas.liquidacion_id, cerrar_evento, cerrar_mes_vitrina, bucket facturas
+│   │   └── 0015_pagos_marca.sql               # pagos_marca, pago_aplicaciones, registrar_pago_marca, anular_pago_marca
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -236,6 +246,7 @@ Tablas principales (todas con RLS activado):
 | `gastos` | Gastos del evento (solo visibles para owner). |
 | `liquidaciones` | Un corte por marca y período (pop-up o mes de Vitrina): totales, cargos, ajustes, saldo anterior, monto final, estado de pago y factura. Solo admins; se crean con RPC. |
 | `liquidacion_cargos` / `liquidacion_ajustes` | Descuentos a la marca (stand, fee, envío, otro) y correcciones con motivo. |
+| `pagos_marca` / `pago_aplicaciones` | Pagos a marcas y cuánto de cada pago va a cada liquidación. Solo admins; se escriben con RPC. |
 
 Vistas: `liquidacion_marca`, `ventas_con_datos_facturacion`.
 
@@ -316,6 +327,7 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Fichas de marca (`/marcas`, solo admins): una por marca con todos sus espacios, ventas por espacio y por mes en la Vitrina, datos de contacto/banco y unión de fichas duplicadas (`unir_marcas`). Al sumar una marca a un espacio, el trigger `asignar_marca` la conecta a la ficha con el mismo nombre normalizado o crea una nueva. Al vender en un pop-up, cada producto muestra si es del Pop-up o de la Vitrina
 - Promociones por marca o producto (`/eventos/[id]/promociones`): se aplican solas al armar la venta, se muestran en inventario, ficha, búsqueda y carrito, y quedan guardadas por línea (promo y descuento). Reportes, Caja (resumen por marca) y Excel muestran los descuentos
 - Cortes y liquidaciones (`/eventos/[id]/cortes`, `/liquidaciones/[id]`): cerrar un pop-up o un mes de Vitrina con vista previa, descuentos y ajustes, saldo negativo que pasa al siguiente corte, factura de la marca con archivo, PDF para la marca (descargar o compartir por WhatsApp) y lista de liquidaciones en la ficha de la marca
+- Pagos a marcas (ficha de la marca): un pago cubre una o varias liquidaciones con reparto propuesto y editable, pagos parciales, historial con desglose, anulación con motivo y aviso por WhatsApp
 - PWA instalable
 - Deploy en Vercel + Supabase cloud
 

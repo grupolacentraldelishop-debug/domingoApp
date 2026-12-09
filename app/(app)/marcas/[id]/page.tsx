@@ -11,6 +11,8 @@ import { gananciaPropios } from "@/lib/productos-propios";
 import { GananciaPropios } from "@/components/reportes/GananciaPropios";
 import { EstadoChips } from "@/components/liquidaciones/EstadoChips";
 import { periodoTexto } from "@/lib/liquidaciones";
+import { PagosMarca, type PagoHistorial } from "@/components/pagos/PagosMarca";
+import type { LiquidacionPorPagar } from "@/lib/pagos";
 
 type Espacio = { id: string; nombre: string; tipo: string; fecha_inicio: string; fecha_fin: string | null };
 type VentaRaw = {
@@ -36,12 +38,18 @@ function etiquetaMes(mes: string) {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-export default async function MarcaPage({ params }: { params: { id: string } }) {
+export default async function MarcaPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams: { pagar?: string };
+}) {
   const perfil = await getPerfil();
   if (perfil?.rol !== "admin") redirect("/eventos");
   const supabase = createClient();
 
-  const [{ data: marca }, { data: todas }, { data: liquidaciones }] = await Promise.all([
+  const [{ data: marca }, { data: todas }, { data: liquidaciones }, { data: pagosRaw }] = await Promise.all([
     supabase
       .from("marcas")
       .select(
@@ -57,6 +65,14 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
       )
       .eq("marca_id", params.id)
       .order("periodo_inicio", { ascending: false }),
+    supabase
+      .from("pagos_marca")
+      .select(
+        "id, fecha, monto, metodo, comprobante, nota, anulado_at, motivo_anulacion, pago_aplicaciones(liquidacion_id, monto, liquidaciones(tipo, mes, periodo_inicio, periodo_fin))"
+      )
+      .eq("marca_id", params.id)
+      .order("fecha", { ascending: false })
+      .order("created_at", { ascending: false }),
   ]);
   if (!marca) notFound();
 
@@ -69,6 +85,30 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
         .reduce((s, l) => s + (l.monto_final - l.monto_pagado), 0) * 100
     ) / 100;
   const facturasPendientes = liqs.filter((l) => l.factura_estado === "pendiente" && l.monto_final > 0).length;
+
+  const porPagar: LiquidacionPorPagar[] = liqs
+    .filter((l) => !l.acumulada_en && l.pago_estado !== "pagado" && l.monto_final - l.monto_pagado > 0)
+    .map((l) => ({
+      id: l.id,
+      periodo: periodoTexto(l),
+      periodoFin: l.periodo_fin,
+      saldo: Math.round((l.monto_final - l.monto_pagado) * 100) / 100,
+    }));
+
+  const pagos: PagoHistorial[] = (pagosRaw ?? []).map((p) => ({
+    id: p.id,
+    fecha: p.fecha,
+    monto: p.monto,
+    metodo: p.metodo,
+    comprobante: p.comprobante,
+    nota: p.nota,
+    anulado: !!p.anulado_at,
+    motivoAnulacion: p.motivo_anulacion,
+    lineas: (p.pago_aplicaciones ?? []).map((a) => {
+      const l = a.liquidaciones as { tipo: string; mes: string | null; periodo_inicio: string; periodo_fin: string } | null;
+      return { liquidacionId: a.liquidacion_id, periodo: l ? periodoTexto(l) : "Liquidación", monto: a.monto };
+    }),
+  }));
 
   const participaciones = (marca.expositores ?? [])
     .map((x) => ({ ...x, espacio: x.eventos as unknown as Espacio }))
@@ -202,8 +242,15 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
                       <p className="text-xs text-ink-muted">{(l.eventos as { nombre: string } | null)?.nombre}</p>
                       <EstadoChips pago={l.pago_estado} factura={l.factura_estado} />
                     </div>
-                    <span className={cn("tabular-nums font-semibold shrink-0", l.monto_final < 0 && "text-rose-700")}>
-                      {formatMoney(l.monto_final)}
+                    <span className="text-right shrink-0">
+                      <span className={cn("block tabular-nums font-semibold", l.monto_final < 0 && "text-rose-700")}>
+                        {formatMoney(l.monto_final)}
+                      </span>
+                      {l.pago_estado === "parcial" && (
+                        <span className="block text-xs text-ink-muted tabular-nums">
+                          falta {formatMoney(l.monto_final - l.monto_pagado)}
+                        </span>
+                      )}
                     </span>
                     <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
                   </Link>
@@ -211,6 +258,16 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
               ))}
             </ul>
           </section>
+        )}
+
+        {!marca.es_dominga && (liqs.length > 0 || pagos.length > 0) && (
+          <PagosMarca
+            marca={{ id: marca.id, nombre: marca.nombre, telefono: marca.telefono }}
+            pendientes={porPagar}
+            pagos={pagos}
+            hoy={diaLocal(new Date())}
+            pagarPrimero={searchParams.pagar ?? null}
+          />
         )}
 
         <section aria-labelledby="espacios-titulo" className="space-y-3">
