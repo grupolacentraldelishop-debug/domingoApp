@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, Menu, Receipt, Tags, Users } from "lucide-react";
+import { LogOut, Menu, Receipt, Tags, Users, Wallet } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { getPerfil } from "@/lib/perfil";
 import { MenuMovil } from "./MenuMovil";
 
 const ADMIN_LINKS = [
+  { href: "/cuentas", label: "Cuentas", Icon: Wallet },
   { href: "/marcas", label: "Marcas", Icon: Tags },
   { href: "/gastos", label: "Gastos", Icon: Receipt },
   { href: "/equipo", label: "Equipo", Icon: Users },

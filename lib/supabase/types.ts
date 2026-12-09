@@ -757,6 +757,30 @@ export type Database = {
           },
         ]
       }
+      saldos_iniciales: {
+        Row: {
+          actualizado_por: string | null
+          cuenta: string
+          fecha: string
+          monto: number
+          updated_at: string
+        }
+        Insert: {
+          actualizado_por?: string | null
+          cuenta: string
+          fecha: string
+          monto?: number
+          updated_at?: string
+        }
+        Update: {
+          actualizado_por?: string | null
+          cuenta?: string
+          fecha?: string
+          monto?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       liquidacion_cargos: {
         Row: {
           concepto: string
