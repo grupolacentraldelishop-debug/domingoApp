@@ -10,11 +10,15 @@ export default async function InventarioPage({ params }: { params: { id: string 
   if (perfil?.rol !== "admin") redirect(`/eventos/${params.id}/ventas`);
   const supabase = createClient();
 
-  const { data: expositores } = await supabase
+  const { data: expositoresRaw } = await supabase
     .from("expositores")
-    .select("id, nombre, comision_dominga, tiene_iva")
+    .select("id, nombre, comision_dominga, tiene_iva, marcas(es_dominga)")
     .eq("evento_id", params.id)
     .order("nombre");
+  const expositores = (expositoresRaw ?? []).map(({ marcas, ...e }) => ({
+    ...e,
+    propio: !!(marcas as { es_dominga: boolean } | null)?.es_dominga,
+  }));
 
   const expositorIds = (expositores ?? []).map((e) => e.id);
 
@@ -49,7 +53,7 @@ export default async function InventarioPage({ params }: { params: { id: string 
 
       <InventarioClient
         eventoId={params.id}
-        expositores={expositores ?? []}
+        expositores={expositores}
         productos={list}
         promos={promos.filter((p) => p.activa)}
       />

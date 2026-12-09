@@ -380,6 +380,7 @@ export type Database = {
       }
       marcas: {
         Row: {
+          es_dominga: boolean
           contacto: string | null
           created_at: string
           creado_por: string | null
@@ -394,6 +395,7 @@ export type Database = {
           tiene_iva: boolean
         }
         Insert: {
+          es_dominga?: boolean
           contacto?: string | null
           created_at?: string
           creado_por?: string | null
@@ -408,6 +410,7 @@ export type Database = {
           tiene_iva?: boolean
         }
         Update: {
+          es_dominga?: boolean
           contacto?: string | null
           created_at?: string
           creado_por?: string | null
@@ -422,6 +425,48 @@ export type Database = {
           tiene_iva?: boolean
         }
         Relationships: []
+      }
+      producto_costos: {
+        Row: {
+          cambiado_at: string
+          cambiado_por: string | null
+          costo_anterior: number | null
+          costo_nuevo: number | null
+          id: string
+          producto_id: string
+        }
+        Insert: {
+          cambiado_at?: string
+          cambiado_por?: string | null
+          costo_anterior?: number | null
+          costo_nuevo?: number | null
+          id?: string
+          producto_id: string
+        }
+        Update: {
+          cambiado_at?: string
+          cambiado_por?: string | null
+          costo_anterior?: number | null
+          costo_nuevo?: number | null
+          id?: string
+          producto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_costos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_costos_cambiado_por_fkey"
+            columns: ["cambiado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       producto_precios: {
         Row: {
@@ -467,6 +512,7 @@ export type Database = {
       }
       productos: {
         Row: {
+          costo_unitario: number | null
           creado_por: string | null
           cantidad: number
           codigo: string | null
@@ -482,6 +528,7 @@ export type Database = {
           vendidos: number
         }
         Insert: {
+          costo_unitario?: number | null
           creado_por?: string | null
           cantidad?: number
           codigo?: string | null
@@ -497,6 +544,7 @@ export type Database = {
           vendidos?: number
         }
         Update: {
+          costo_unitario?: number | null
           creado_por?: string | null
           cantidad?: number
           codigo?: string | null
@@ -690,6 +738,7 @@ export type Database = {
       }
       ventas: {
         Row: {
+          costo_unitario: number | null
           boleta_id: string
           cantidad: number
           created_at: string
@@ -709,6 +758,7 @@ export type Database = {
           pvp_unitario: number
         }
         Insert: {
+          costo_unitario?: number | null
           boleta_id: string
           cantidad?: number
           created_at?: string
@@ -728,6 +778,7 @@ export type Database = {
           pvp_unitario: number
         }
         Update: {
+          costo_unitario?: number | null
           boleta_id?: string
           cantidad?: number
           created_at?: string
