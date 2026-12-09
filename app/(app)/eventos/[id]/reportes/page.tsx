@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronRight, Scissors } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils";
 import { GastosPanel } from "@/components/reportes/GastosPanel";
@@ -130,6 +132,24 @@ export default async function ReportesPage({ params }: { params: { id: string } 
         <h1 className="text-2xl">Reportes</h1>
         <p className="text-sm text-ink-muted mt-0.5">{bs.length} boletas emitidas</p>
       </div>
+
+      {esAdmin && (
+        <Link
+          href={`/eventos/${params.id}/cortes`}
+          className="card flex items-center gap-3 min-h-touch hover:bg-cream-50"
+        >
+          <Scissors className="w-5 h-5 text-rose-700 shrink-0" aria-hidden />
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold">Cortes y liquidaciones</p>
+            <p className="text-sm text-ink-muted">
+              {evento?.tipo === "vitrina"
+                ? "Cerrar el mes y ver lo que se le debe a cada marca"
+                : "Cerrar el evento y ver lo que se le debe a cada marca"}
+            </p>
+          </div>
+          <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden />
+        </Link>
+      )}
 
       {/* Métricas principales */}
       <section>

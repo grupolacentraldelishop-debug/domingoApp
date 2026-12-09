@@ -38,6 +38,11 @@ export function mensajeAmigable(error: ErrorLike): string {
   if (/Descuento inválido|Promoción inválida/i.test(msg)) {
     return "La promoción de un producto ya no existe o cambió. Recarga la página y vuelve a armar la venta.";
   }
+  // Reglas de los cortes: el mensaje de la base ya es claro
+  const corte = msg.match(
+    /(La venta ya está en otro corte|Venta cerrada en un corte: registra un ajuste|La venta está en un corte y no se puede borrar|La liquidación ya tiene pagos o se sumó a otro corte|El saldo ya se sumó a otro corte|La marca debe este saldo: queda para el siguiente corte|Las marcas de este pop-up ya se pagaron fuera de la app|Los cortes de la Vitrina empiezan en diciembre de 2026|Ese mes todavía no empieza|Monto de ajuste inválido)/
+  );
+  if (corte) return `${corte[1]}.`;
   if (code === "42501" || /no autorizado|sin permisos|permission denied|row-level security/i.test(msg)) {
     return "Tu cuenta no tiene permiso para hacer esto. Pide ayuda a una admin.";
   }

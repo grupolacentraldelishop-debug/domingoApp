@@ -9,6 +9,8 @@ import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { MarcaAcciones } from "@/components/marcas/MarcaAcciones";
 import { gananciaPropios } from "@/lib/productos-propios";
 import { GananciaPropios } from "@/components/reportes/GananciaPropios";
+import { EstadoChips } from "@/components/liquidaciones/EstadoChips";
+import { periodoTexto } from "@/lib/liquidaciones";
 
 type Espacio = { id: string; nombre: string; tipo: string; fecha_inicio: string; fecha_fin: string | null };
 type VentaRaw = {
@@ -39,7 +41,7 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
   if (perfil?.rol !== "admin") redirect("/eventos");
   const supabase = createClient();
 
-  const [{ data: marca }, { data: todas }] = await Promise.all([
+  const [{ data: marca }, { data: todas }, { data: liquidaciones }] = await Promise.all([
     supabase
       .from("marcas")
       .select(
@@ -48,8 +50,25 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
       .eq("id", params.id)
       .maybeSingle(),
     supabase.from("marcas").select("id, nombre").order("nombre"),
+    supabase
+      .from("liquidaciones")
+      .select(
+        "id, tipo, mes, periodo_inicio, periodo_fin, monto_final, monto_pagado, pago_estado, factura_estado, acumulada_en, eventos(nombre)"
+      )
+      .eq("marca_id", params.id)
+      .order("periodo_inicio", { ascending: false }),
   ]);
   if (!marca) notFound();
+
+  const liqs = liquidaciones ?? [];
+  // Lo que se le debe: cortes sin pagar del todo y que no se sumaron a otro corte
+  const deuda =
+    Math.round(
+      liqs
+        .filter((l) => !l.acumulada_en && l.pago_estado !== "pagado")
+        .reduce((s, l) => s + (l.monto_final - l.monto_pagado), 0) * 100
+    ) / 100;
+  const facturasPendientes = liqs.filter((l) => l.factura_estado === "pendiente" && l.monto_final > 0).length;
 
   const participaciones = (marca.expositores ?? [])
     .map((x) => ({ ...x, espacio: x.eventos as unknown as Espacio }))
@@ -160,6 +179,39 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
         </section>
 
         {marca.es_dominga && <GananciaPropios resumen={gananciaPropios(ventas)} titulo="Ganancia por producto" />}
+
+        {!marca.es_dominga && liqs.length > 0 && (
+          <section aria-labelledby="liqs-titulo" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="liqs-titulo" className="text-lg">
+                Liquidaciones <span className="text-sm font-sans text-ink-muted">({liqs.length})</span>
+              </h2>
+              <p className="text-sm">
+                {deuda >= 0 ? "Se le debe " : "Debe a Dominga "}
+                <strong className={deuda < 0 ? "text-rose-700" : undefined}>{formatMoney(Math.abs(deuda))}</strong>
+                {facturasPendientes > 0 &&
+                  ` · ${facturasPendientes} ${facturasPendientes === 1 ? "factura pendiente" : "facturas pendientes"}`}
+              </p>
+            </div>
+            <ul className="card p-0 divide-y divide-line">
+              {liqs.map((l) => (
+                <li key={l.id}>
+                  <Link href={`/liquidaciones/${l.id}`} className="flex items-center gap-3 px-4 py-3 min-h-touch hover:bg-cream-50">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">{periodoTexto(l)}</p>
+                      <p className="text-xs text-ink-muted">{(l.eventos as { nombre: string } | null)?.nombre}</p>
+                      <EstadoChips pago={l.pago_estado} factura={l.factura_estado} />
+                    </div>
+                    <span className={cn("tabular-nums font-semibold shrink-0", l.monto_final < 0 && "text-rose-700")}>
+                      {formatMoney(l.monto_final)}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="espacios-titulo" className="space-y-3">
           <h2 id="espacios-titulo" className="text-lg">
