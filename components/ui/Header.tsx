@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, Users } from "lucide-react";
+import { LogOut, Tags, Users } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { getPerfil } from "@/lib/perfil";
 
@@ -22,9 +22,14 @@ export async function Header({ rightSlot }: { rightSlot?: React.ReactNode }) {
         <div className="flex-1 min-w-0">{rightSlot}</div>
         <span className="hidden sm:inline text-sm text-ink-muted">{perfil?.nombre}</span>
         {perfil?.rol === "admin" && (
-          <Link href="/equipo" className="btn-icon" aria-label="Equipo" title="Equipo">
-            <Users className="w-5 h-5" />
-          </Link>
+          <>
+            <Link href="/marcas" className="btn-icon" aria-label="Marcas" title="Marcas">
+              <Tags className="w-5 h-5" />
+            </Link>
+            <Link href="/equipo" className="btn-icon" aria-label="Equipo" title="Equipo">
+              <Users className="w-5 h-5" />
+            </Link>
+          </>
         )}
         <form action={signOut}>
           <button type="submit" aria-label="Cerrar sesión" title="Cerrar sesión" className="btn-icon">

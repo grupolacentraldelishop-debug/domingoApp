@@ -125,6 +125,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── sincronizar-ventas.ts # Reenvía la cola con el mismo id de boleta (no duplica)
 │   ├── caja.ts              # Día en hora de Ecuador, resumen del día por método/vendedora/marca y cuadre de caja
 │   ├── promociones.ts       # Motor de promociones (vigencia, descuentos por unidad, textos)
+│   ├── marcas.ts            # normalizarNombre() (igual a la función SQL) y posiblesDuplicados()
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -145,7 +146,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0008_caja_transferencias.sql       # Comprobante y verificación de transferencias, cierres_caja
 │   │   ├── 0009_transferencias_pasadas_verificadas.sql # Marca como verificadas las transferencias anteriores a dic 2026
 │   │   ├── 0010_errores_reintentos.sql        # registrar_boleta idempotente (p_id, p_fecha), boletas.sin_conexion, registro_errores
-│   │   └── 0011_promociones.sql               # promociones, promocion_productos, ventas.descuento/promocion_id, liquidacion_marca.total_descuento
+│   │   ├── 0011_promociones.sql               # promociones, promocion_productos, ventas.descuento/promocion_id, liquidacion_marca.total_descuento
+│   │   └── 0012_marcas.sql                    # marcas (una ficha por marca real), expositores.marca_id, unir_marcas()
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -199,7 +201,8 @@ Tablas principales (todas con RLS activado):
 | `profiles` | Extiende `auth.users`. Tiene `rol: 'owner' | 'colaborador'`. |
 | `eventos` | Cada pop-up. `owner_id` FK a profiles. Estados: `planeacion / en_curso / cerrado`. |
 | `evento_colaboradores` | Vendedoras invitadas a un evento (relación M:M). |
-| `expositores` | Marcas en un evento. Tiene `tiene_iva`, `comision_dominga`, `fee_participacion`, `pago_envio`, `estado`. |
+| `marcas` | Ficha única de cada marca real (contacto, RUC, datos bancarios, comisión e IVA por defecto). |
+| `expositores` | Participación de una marca en un espacio (`marca_id`). Tiene `tiene_iva`, `comision_dominga`, `fee_participacion`, `pago_envio`, `estado`. |
 | `productos` | SKUs de una marca. Columnas calculadas por trigger: `precio_base`, `iva_unitario`, `margen_marca`, `margen_dominga`. Constraint: `vendidos <= cantidad`. |
 | `boletas` | Cabecera de una venta. Tiene `metodo_pago`, `pide_factura`, datos del cliente para factura, `estado: 'registrada' | 'anulada'`. |
 | `ventas` | Líneas de una boleta. Cachea `margen_marca` y `margen_dominga` al momento de la venta. `pvp` es lo cobrado; `descuento`, `promocion_id` y `promocion_nombre` guardan la promo aplicada. |
@@ -282,6 +285,7 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Ventas sin conexión: si el servidor no responde en 15 s o no hay internet, la venta se guarda en el celular y `SincronizadorVentas` (en el layout) la reenvía sola. Cada boleta lleva un id generado en el celular, así que reintentar no duplica. Las que el servidor rechaza (p. ej. sin stock) quedan "por revisar"
 - Mensajes de error claros (`lib/errores.ts`) y registro técnico para admins en `/equipo/registro`; las Server Actions usan `fallo()`/`registrarError()` en vez de devolver `error.message`
 - Historial y detalle de boletas
+- Fichas de marca (`/marcas`, solo admins): una por marca con todos sus espacios, ventas por espacio y por mes en la Vitrina, datos de contacto/banco y unión de fichas duplicadas (`unir_marcas`). Al sumar una marca a un espacio, el trigger `asignar_marca` la conecta a la ficha con el mismo nombre normalizado o crea una nueva. Al vender en un pop-up, cada producto muestra si es del Pop-up o de la Vitrina
 - Promociones por marca o producto (`/eventos/[id]/promociones`): se aplican solas al armar la venta, se muestran en inventario, ficha, búsqueda y carrito, y quedan guardadas por línea (promo y descuento). Reportes, Caja (resumen por marca) y Excel muestran los descuentos
 - PWA instalable
 - Deploy en Vercel + Supabase cloud

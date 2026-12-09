@@ -9,11 +9,10 @@ export default async function ExpositoresPage({ params }: { params: { id: string
   if (perfil?.rol !== "admin") redirect(`/eventos/${params.id}/ventas`);
   const supabase = createClient();
 
-  const { data: expositores } = await supabase
-    .from("expositores")
-    .select("*, productos(id)")
-    .eq("evento_id", params.id)
-    .order("nombre");
+  const [{ data: expositores }, { data: marcas }] = await Promise.all([
+    supabase.from("expositores").select("*, productos(id)").eq("evento_id", params.id).order("nombre"),
+    supabase.from("marcas").select("id, nombre, tiene_iva, comision_dominga").order("nombre"),
+  ]);
 
   const list = expositores ?? [];
   const confirmados = list.filter((e) => e.estado === "confirmado" || e.estado === "pagado").length;
@@ -38,7 +37,7 @@ export default async function ExpositoresPage({ params }: { params: { id: string
         <StatCard label="Fee cobrado" value={formatMoney(feePagado)} />
       </div>
 
-      <ExpositoresClient eventoId={params.id} expositores={list} />
+      <ExpositoresClient eventoId={params.id} expositores={list} marcas={marcas ?? []} />
     </main>
   );
 }

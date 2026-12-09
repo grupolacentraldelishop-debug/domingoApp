@@ -289,6 +289,7 @@ export type Database = {
           evento_id: string
           fee_participacion: number
           id: string
+          marca_id: string
           nombre: string
           notas: string | null
           pago_envio: number
@@ -302,6 +303,7 @@ export type Database = {
           evento_id: string
           fee_participacion?: number
           id?: string
+          marca_id?: string
           nombre: string
           notas?: string | null
           pago_envio?: number
@@ -315,12 +317,20 @@ export type Database = {
           evento_id?: string
           fee_participacion?: number
           id?: string
+          marca_id?: string
           nombre?: string
           notas?: string | null
           pago_envio?: number
           tiene_iva?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "expositores_marca_id_fkey"
+            columns: ["marca_id"]
+            isOneToOne: false
+            referencedRelation: "marcas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "expositores_evento_id_fkey"
             columns: ["evento_id"]
@@ -367,6 +377,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      marcas: {
+        Row: {
+          contacto: string | null
+          created_at: string
+          creado_por: string | null
+          comision_dominga: number
+          datos_bancarios: string | null
+          email: string | null
+          id: string
+          nombre: string
+          notas: string | null
+          ruc: string | null
+          telefono: string | null
+          tiene_iva: boolean
+        }
+        Insert: {
+          contacto?: string | null
+          created_at?: string
+          creado_por?: string | null
+          comision_dominga?: number
+          datos_bancarios?: string | null
+          email?: string | null
+          id?: string
+          nombre: string
+          notas?: string | null
+          ruc?: string | null
+          telefono?: string | null
+          tiene_iva?: boolean
+        }
+        Update: {
+          contacto?: string | null
+          created_at?: string
+          creado_por?: string | null
+          comision_dominga?: number
+          datos_bancarios?: string | null
+          email?: string | null
+          id?: string
+          nombre?: string
+          notas?: string | null
+          ruc?: string | null
+          telefono?: string | null
+          tiene_iva?: boolean
+        }
+        Relationships: []
       }
       producto_precios: {
         Row: {
@@ -792,6 +847,14 @@ export type Database = {
           p_id?: string | null
           p_fecha?: string | null
         }
+        Returns: string
+      }
+      unir_marcas: {
+        Args: { p_origen: string; p_destino: string }
+        Returns: undefined
+      }
+      normalizar_nombre: {
+        Args: { p: string }
         Returns: string
       }
       verificar_transferencia: {

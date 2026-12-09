@@ -54,10 +54,18 @@ export async function expositoresDeVenta(supabase: ReturnType<typeof createClien
       : Promise.resolve({ data: [] as { id: string; nombre: string }[] }),
   ]);
 
-  return [
-    ...(propias ?? []),
-    ...(deVitrina ?? []).map((e) => ({ id: e.id, nombre: `${e.nombre} · Vitrina` })),
-  ];
+  return {
+    esEvento: espacio?.tipo === "evento",
+    marcas: [
+      ...(propias ?? []).map((e) => ({ id: e.id, nombre: e.nombre, nombreBase: e.nombre, deVitrina: false })),
+      ...(deVitrina ?? []).map((e) => ({
+        id: e.id,
+        nombre: `${e.nombre} · Vitrina`,
+        nombreBase: e.nombre,
+        deVitrina: true,
+      })),
+    ],
+  };
 }
 
 export const MOTIVOS_ANULACION = [
