@@ -8,7 +8,7 @@ import { formatMoney } from "@/lib/utils";
 export default async function VentasAnuladasPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
 
-  const [expositores, { data, error }] = await Promise.all([
+  const [{ marcas: expositores }, { data, error }] = await Promise.all([
     expositoresDeVenta(supabase, params.id),
     supabase
       .from("boletas")

@@ -10,8 +10,9 @@ import { cargarPromos } from "@/lib/promociones";
 export default async function VentasPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
 
-  const expositores = await expositoresDeVenta(supabase, params.id);
+  const { esEvento, marcas: expositores } = await expositoresDeVenta(supabase, params.id);
   const expositorMap = new Map(expositores.map((e) => [e.id, e.nombre]));
+  const expositorInfo = new Map(expositores.map((e) => [e.id, e]));
   const expositorIds = expositores.map((e) => e.id);
 
   const [productosResult, boletasResult, anuladasResult, promos] = await Promise.all([
@@ -32,10 +33,16 @@ export default async function VentasPage({ params }: { params: { id: string } })
     cargarPromos(supabase, expositorIds),
   ]);
 
-  const productosConExpositor = (productosResult.data ?? []).map((p) => ({
-    ...p,
-    expositor_nombre: expositorMap.get(p.expositor_id) ?? "Desconocida",
-  }));
+  // En un pop-up se mezclan productos propios del evento y de la Vitrina: cada uno
+  // lleva su origen para mostrarlo al vender
+  const productosConExpositor = (productosResult.data ?? []).map((p) => {
+    const info = expositorInfo.get(p.expositor_id);
+    return {
+      ...p,
+      expositor_nombre: info?.nombreBase ?? "Desconocida",
+      origen: esEvento ? (info?.deVitrina ? ("vitrina" as const) : ("popup" as const)) : null,
+    };
+  });
 
   const boletas = mapBoletas(boletasResult.data);
   const totalAnuladas = anuladasResult.count ?? 0;

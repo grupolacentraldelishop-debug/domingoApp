@@ -1,0 +1,243 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { Header } from "@/components/ui/Header";
+import { getPerfil } from "@/lib/perfil";
+import { diaLocal } from "@/lib/caja";
+import { cn, formatDate, formatMoney } from "@/lib/utils";
+import { MarcaAcciones } from "@/components/marcas/MarcaAcciones";
+
+type Espacio = { id: string; nombre: string; tipo: string; fecha_inicio: string; fecha_fin: string | null };
+type VentaRaw = {
+  expositor_id: string;
+  evento_id: string;
+  pvp: number;
+  descuento: number;
+  margen_marca: number;
+  margen_dominga: number;
+  boletas: { fecha: string; estado: string };
+};
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+function etiquetaMes(mes: string) {
+  const texto = new Intl.DateTimeFormat("es-EC", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${mes}-15T12:00:00Z`)
+  );
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export default async function MarcaPage({ params }: { params: { id: string } }) {
+  const perfil = await getPerfil();
+  if (perfil?.rol !== "admin") redirect("/eventos");
+  const supabase = createClient();
+
+  const [{ data: marca }, { data: todas }] = await Promise.all([
+    supabase
+      .from("marcas")
+      .select(
+        "*, expositores(id, nombre, comision_dominga, tiene_iva, fee_participacion, estado, eventos(id, nombre, tipo, fecha_inicio, fecha_fin))"
+      )
+      .eq("id", params.id)
+      .maybeSingle(),
+    supabase.from("marcas").select("id, nombre").order("nombre"),
+  ]);
+  if (!marca) notFound();
+
+  const participaciones = (marca.expositores ?? [])
+    .map((x) => ({ ...x, espacio: x.eventos as unknown as Espacio }))
+    .filter((x) => x.espacio)
+    .sort((a, b) => (b.espacio.fecha_inicio > a.espacio.fecha_inicio ? 1 : -1));
+  const ids = participaciones.map((p) => p.id);
+
+  const { data: ventasRaw } = ids.length
+    ? await supabase
+        .from("ventas")
+        .select("expositor_id, evento_id, pvp, descuento, margen_marca, margen_dominga, boletas!inner(fecha, estado)")
+        .in("expositor_id", ids)
+        .eq("boletas.estado", "activa")
+    : { data: [] };
+  const ventas = (ventasRaw ?? []) as unknown as VentaRaw[];
+
+  // Nombres de los espacios donde se vendieron productos de otro espacio (Vitrina en pop-ups)
+  const otrosEspacios = Array.from(
+    new Set(ventas.filter((v) => !participaciones.some((p) => p.espacio.id === v.evento_id)).map((v) => v.evento_id))
+  );
+  const { data: espaciosVenta } = otrosEspacios.length
+    ? await supabase.from("eventos").select("id, nombre").in("id", otrosEspacios)
+    : { data: [] };
+  const nombreEspacio = new Map<string, string>([
+    ...participaciones.map((p) => [p.espacio.id, p.espacio.nombre] as [string, string]),
+    ...(espaciosVenta ?? []).map((e) => [e.id, e.nombre] as [string, string]),
+  ]);
+
+  const resumen = participaciones.map((p) => {
+    const propias = ventas.filter((v) => v.expositor_id === p.id);
+    const suma = (f: (v: VentaRaw) => number) => r2(propias.reduce((s, v) => s + f(v), 0));
+    const fuera = new Map<string, number>();
+    const porMes = new Map<string, number>();
+    for (const v of propias) {
+      if (v.evento_id !== p.espacio.id) fuera.set(v.evento_id, r2((fuera.get(v.evento_id) ?? 0) + v.pvp));
+      const mes = diaLocal(v.boletas.fecha).slice(0, 7);
+      porMes.set(mes, r2((porMes.get(mes) ?? 0) + v.pvp));
+    }
+    return {
+      ...p,
+      vendido: suma((v) => v.pvp),
+      descuento: suma((v) => v.descuento),
+      marcaTotal: suma((v) => v.margen_marca),
+      dominga: suma((v) => v.margen_dominga),
+      fuera: Array.from(fuera.entries()).map(([id, total]) => ({ nombre: nombreEspacio.get(id) ?? "Otro espacio", total })),
+      porMes: Array.from(porMes.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1)),
+    };
+  });
+
+  const total = {
+    vendido: r2(resumen.reduce((s, p) => s + p.vendido, 0)),
+    marcaTotal: r2(resumen.reduce((s, p) => s + p.marcaTotal, 0)),
+    dominga: r2(resumen.reduce((s, p) => s + p.dominga, 0)),
+  };
+
+  const contacto = [
+    marca.contacto,
+    marca.telefono,
+    marca.email,
+    marca.ruc ? `RUC ${marca.ruc}` : null,
+  ].filter(Boolean);
+
+  return (
+    <>
+      <Header />
+      <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+        <div>
+          <Link
+            href="/marcas"
+            className="inline-flex items-center gap-1 min-h-touch text-sm text-ink-muted hover:text-ink"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden />
+            Marcas
+          </Link>
+          <h1 className="text-2xl break-words">{marca.nombre}</h1>
+          <p className="text-sm text-ink-muted mt-0.5">
+            {marca.tiene_iva ? "Factura con IVA 15%" : "Sin IVA"} · {marca.comision_dominga}% de comisión por defecto
+          </p>
+          {contacto.length > 0 && <p className="text-sm mt-1 break-words">{contacto.join(" · ")}</p>}
+          {marca.datos_bancarios && (
+            <p className="text-sm text-ink-muted mt-1 whitespace-pre-line break-words">{marca.datos_bancarios}</p>
+          )}
+          {marca.notas && <p className="text-sm text-ink-muted italic mt-1 whitespace-pre-line">{marca.notas}</p>}
+        </div>
+
+        <MarcaAcciones marca={marca} otras={(todas ?? []).filter((m) => m.id !== marca.id)} />
+
+        <section aria-labelledby="totales-titulo" className="card">
+          <h2 id="totales-titulo" className="sr-only">Totales</h2>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            <div>
+              <dt className="text-xs text-ink-muted">Vendido</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(total.vendido)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">Para la marca</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(total.marcaTotal)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">Para Dominga</dt>
+              <dd className="font-semibold tabular-nums text-rose-700">{formatMoney(total.dominga)}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="espacios-titulo" className="space-y-3">
+          <h2 id="espacios-titulo" className="text-lg">
+            Espacios <span className="text-sm font-sans text-ink-muted">({resumen.length})</span>
+          </h2>
+          {resumen.length === 0 && <p className="text-sm text-ink-muted">Esta marca todavía no está en ningún espacio.</p>}
+          {resumen.map((p) => {
+            const esVitrina = p.espacio.tipo === "vitrina";
+            return (
+              <article key={p.id} className="card space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span
+                      className={cn(
+                        "inline-block text-xs font-medium px-2 py-0.5 rounded-full mb-1",
+                        esVitrina ? "bg-cream-200 text-ink" : "bg-rose-100 text-rose-800"
+                      )}
+                    >
+                      {esVitrina ? "Vitrina" : "Pop-up"}
+                    </span>
+                    <h3 className="font-semibold break-words">{p.espacio.nombre}</h3>
+                    <p className="text-xs text-ink-muted">
+                      {esVitrina
+                        ? `Desde ${formatDate(p.espacio.fecha_inicio)}`
+                        : `${formatDate(p.espacio.fecha_inicio)} – ${formatDate(p.espacio.fecha_fin ?? p.espacio.fecha_inicio)}`}
+                      {p.nombre.trim() !== marca.nombre && ` · aquí como «${p.nombre.trim()}»`}
+                    </p>
+                  </div>
+                  <p className="text-lg font-semibold tabular-nums shrink-0">{formatMoney(p.vendido)}</p>
+                </div>
+
+                <p className="text-xs text-ink-muted">
+                  {p.comision_dominga}% comisión · {p.tiene_iva ? "con IVA" : "sin IVA"}
+                  {p.fee_participacion > 0 &&
+                    ` · fee ${formatMoney(p.fee_participacion)}${p.estado === "pagado" ? " (pagado)" : " (pendiente)"}`}
+                </p>
+
+                <dl className="text-sm space-y-1">
+                  {p.descuento > 0 && (
+                    <div className="flex justify-between">
+                      <dt className="text-ink-muted">Descuentos por promociones</dt>
+                      <dd className="tabular-nums">−{formatMoney(p.descuento)}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <dt className="text-ink-muted">Para la marca</dt>
+                    <dd className="tabular-nums">{formatMoney(p.marcaTotal)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-ink-muted">Para Dominga</dt>
+                    <dd className="tabular-nums text-rose-700">{formatMoney(p.dominga)}</dd>
+                  </div>
+                </dl>
+
+                {p.fuera.length > 0 && (
+                  <ul className="text-sm text-ink-muted space-y-0.5">
+                    {p.fuera.map((f) => (
+                      <li key={f.nombre}>
+                        Incluye {formatMoney(f.total)} vendidos en {f.nombre}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {esVitrina && p.porMes.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-sans font-semibold mb-1">Por mes</h4>
+                    <ul className="text-sm divide-y divide-line border-y border-line">
+                      {p.porMes.map(([mes, totalMes]) => (
+                        <li key={mes} className="flex justify-between py-1.5">
+                          <span>{etiquetaMes(mes)}</span>
+                          <span className="tabular-nums">{formatMoney(totalMes)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <Link
+                  href={`/eventos/${p.espacio.id}/reportes`}
+                  className="inline-flex items-center gap-1 min-h-touch text-sm font-medium text-rose-700 hover:underline"
+                >
+                  Ver reportes del espacio
+                  <ChevronRight className="w-4 h-4" aria-hidden />
+                </Link>
+              </article>
+            );
+          })}
+        </section>
+      </main>
+    </>
+  );
+}

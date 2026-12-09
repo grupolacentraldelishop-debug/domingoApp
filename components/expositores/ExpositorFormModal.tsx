@@ -8,6 +8,9 @@ import { X } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { createExpositor, updateExpositor } from "@/app/actions/expositores";
 import { cn } from "@/lib/utils";
+import { normalizarNombre } from "@/lib/marcas";
+
+export type MarcaExistente = { id: string; nombre: string; tiene_iva: boolean; comision_dominga: number };
 
 const schema = z.object({
   nombre: z.string().min(1, "El nombre es requerido"),
@@ -24,10 +27,13 @@ type FormValues = z.infer<typeof schema>;
 interface Props {
   eventoId: string;
   expositor?: Tables<"expositores">;
+  /** Fichas de marca existentes, para conectar la nueva participación con la suya */
+  marcas: MarcaExistente[];
+  marcasEnEspacio: string[];
   onClose: () => void;
 }
 
-export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
+export function ExpositorFormModal({ eventoId, expositor, marcas, marcasEnEspacio, onClose }: Props) {
   const [serverError, setServerError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const isEdit = !!expositor;
@@ -35,7 +41,9 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    watch,
+    setValue,
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: expositor
@@ -62,6 +70,19 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
   useEffect(() => {
     dialogRef.current?.showModal();
   }, []);
+
+  const nombre = watch("nombre");
+  const clave = normalizarNombre(nombre ?? "");
+  const marcaExistente = !isEdit && clave ? marcas.find((m) => normalizarNombre(m.nombre) === clave) : undefined;
+  const yaEnEspacio = !!marcaExistente && marcasEnEspacio.includes(marcaExistente.id);
+
+  // Al reconocer una marca que ya tiene ficha, propone su comisión e IVA
+  // (sin pisar lo que la admin ya cambió a mano)
+  useEffect(() => {
+    if (!marcaExistente) return;
+    if (!dirtyFields.comision_dominga) setValue("comision_dominga", marcaExistente.comision_dominga);
+    if (!dirtyFields.tiene_iva) setValue("tiene_iva", marcaExistente.tiene_iva);
+  }, [marcaExistente?.id]);
 
   function handleBackdropClick(e: React.MouseEvent<HTMLDialogElement>) {
     if (e.target === dialogRef.current) onClose();
@@ -103,8 +124,27 @@ export function ExpositorFormModal({ eventoId, expositor, onClose }: Props) {
             {...register("nombre")}
             className={cn("input mt-1", errors.nombre && "ring-2 ring-rose-400")}
             placeholder="Ej: Taller Raíces"
+            list={isEdit ? undefined : "marcas-existentes"}
+            autoComplete="off"
             autoFocus
           />
+          {!isEdit && (
+            <datalist id="marcas-existentes">
+              {marcas.map((m) => (
+                <option key={m.id} value={m.nombre} />
+              ))}
+            </datalist>
+          )}
+          {marcaExistente && !yaEnEspacio && (
+            <p className="text-xs text-emerald-800 mt-1">
+              Se conecta a la ficha de «{marcaExistente.nombre}», con todo lo que ya vendió en otros espacios.
+            </p>
+          )}
+          {yaEnEspacio && (
+            <p className="text-xs text-amber-800 mt-1" role="alert">
+              «{marcaExistente.nombre}» ya está en este espacio.
+            </p>
+          )}
           {errors.nombre && <p className="text-xs text-rose-700 mt-1" role="alert">{errors.nombre.message}</p>}
         </div>
 

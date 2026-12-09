@@ -59,7 +59,7 @@ export default async function HistorialVentasPage({
     query = query.filter("verificada_at", verificacion === "pendiente" ? "is" : "not.is", null);
   }
 
-  const [{ data, error }, expositores, { data: equipo }, { data: espacio }, { data: fechas }] =
+  const [{ data, error }, { marcas: expositores }, { data: equipo }, { data: espacio }, { data: fechas }] =
     await Promise.all([
       query,
       expositoresDeVenta(supabase, params.id),

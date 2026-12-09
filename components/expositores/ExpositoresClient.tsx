@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BadgePercent, Plus } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { ExpositorCard } from "./ExpositorCard";
-import { ExpositorFormModal } from "./ExpositorFormModal";
+import { ExpositorFormModal, type MarcaExistente } from "./ExpositorFormModal";
 
 type ExpositorWithCount = Tables<"expositores"> & { productos: { id: string }[] };
 
@@ -17,9 +17,10 @@ type ModalState =
 interface Props {
   eventoId: string;
   expositores: ExpositorWithCount[];
+  marcas: MarcaExistente[];
 }
 
-export function ExpositoresClient({ eventoId, expositores }: Props) {
+export function ExpositoresClient({ eventoId, expositores, marcas }: Props) {
   const [modal, setModal] = useState<ModalState>({ type: "closed" });
 
   return (
@@ -64,6 +65,8 @@ export function ExpositoresClient({ eventoId, expositores }: Props) {
         <ExpositorFormModal
           eventoId={eventoId}
           expositor={modal.type === "edit" ? modal.expositor : undefined}
+          marcas={marcas}
+          marcasEnEspacio={expositores.map((e) => e.marca_id)}
           onClose={() => setModal({ type: "closed" })}
         />
       )}

@@ -15,13 +15,33 @@ import { PromoTag } from "@/components/promociones/PromoTag";
 // Reenviarla es seguro: lleva su propio id y la base no la duplica.
 const ESPERA_MS = 15_000;
 
-type ProductoConExpositor = Tables<"productos"> & { expositor_nombre: string };
+type Origen = "vitrina" | "popup";
+
+type ProductoConExpositor = Tables<"productos"> & {
+  expositor_nombre: string;
+  /** Solo en pop-ups: si el producto es del evento o se trajo de la Vitrina */
+  origen?: Origen | null;
+};
+
+function OrigenTag({ origen }: { origen: Origen }) {
+  return (
+    <span
+      className={cn(
+        "inline-block text-[11px] leading-4 font-semibold uppercase tracking-wide px-1.5 rounded",
+        origen === "vitrina" ? "bg-cream-200 text-ink" : "bg-rose-50 text-rose-800"
+      )}
+    >
+      {origen === "vitrina" ? "Vitrina" : "Pop-up"}
+    </span>
+  );
+}
 
 interface CartItem {
   productoId: string;
   expositorId: string;
   descripcion: string;
   expositorNombre: string;
+  origen: Origen | null;
   pvp: number;
   margenMarca: number;
   margenDominga: number;
@@ -96,7 +116,8 @@ export function BoletaBuilder({ eventoId, productos: initialProductos, promos }:
         (p) =>
           p.descripcion.toLowerCase().includes(query.toLowerCase()) ||
           (p.codigo ?? "").toLowerCase().includes(query.toLowerCase()) ||
-          p.expositor_nombre.toLowerCase().includes(query.toLowerCase())
+          p.expositor_nombre.toLowerCase().includes(query.toLowerCase()) ||
+          (p.origen === "vitrina" && "vitrina".includes(query.trim().toLowerCase()))
       )
     : initialProductos.filter((p) => disponibleFor(p) > 0);
 
@@ -118,6 +139,7 @@ export function BoletaBuilder({ eventoId, productos: initialProductos, promos }:
           expositorId: p.expositor_id,
           descripcion: p.descripcion,
           expositorNombre: p.expositor_nombre,
+          origen: p.origen ?? null,
           pvp: p.pvp,
           margenMarca: p.margen_marca ?? 0,
           margenDominga: p.margen_dominga ?? 0,
@@ -363,7 +385,10 @@ export function BoletaBuilder({ eventoId, productos: initialProductos, promos }:
                   >
                     <div className="min-w-0">
                       <p className="font-medium">{p.descripcion}</p>
-                      <p className="text-xs text-ink-muted">{p.expositor_nombre}</p>
+                      <p className="text-xs text-ink-muted flex flex-wrap items-center gap-1.5">
+                        {p.expositor_nombre}
+                        {p.origen && <OrigenTag origen={p.origen} />}
+                      </p>
                       {promosDeProducto(promos, p.id, p.expositor_id).map((pr) => (
                         <PromoTag key={pr.id} texto={pr.nombre} className="mt-1 mr-1" />
                       ))}
@@ -397,7 +422,10 @@ export function BoletaBuilder({ eventoId, productos: initialProductos, promos }:
             <div key={item.productoId} className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-3 border-b border-line last:border-0 last:pb-0">
               <div className="basis-full min-w-0">
                 <p className="text-sm font-medium break-words">{item.descripcion}</p>
-                <p className="text-xs text-ink-muted">{item.expositorNombre}</p>
+                <p className="text-xs text-ink-muted flex flex-wrap items-center gap-1.5">
+                  {item.expositorNombre}
+                  {item.origen && <OrigenTag origen={item.origen} />}
+                </p>
                 {conDescuento && (
                   <p className="text-xs text-rose-800 mt-0.5">
                     {linea.promocionNombre}: −{formatMoney(linea.descuento)}
