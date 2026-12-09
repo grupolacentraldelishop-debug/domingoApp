@@ -57,6 +57,17 @@ valor_a_transferir = max(0, balance_real)
 - Ganancia = cobrado − costo × cantidad, solo sobre ventas con costo (`lib/productos-propios.ts`). En Reportes, "Utilidad neta" resta también el costo de los propios vendidos.
 - En Inventario se crean con "Producto propio" o eligiendo el tipo "Propio" en el formulario; si Dominga no está en el espacio, `createProductoPropio` la suma.
 
+### Cortes y liquidaciones (desde `0014_liquidaciones.sql`)
+
+- Un corte congela lo vendido por una marca en un período y genera una fila en `liquidaciones` (totales copiados, no recalculados después). Cada venta incluida queda con `ventas.liquidacion_id`; el trigger `proteger_venta_liquidada` impide editarla o moverla a otro corte.
+- **Pop-up**: `cerrar_evento(evento)` corta las ventas de las marcas del pop-up (no las de la Vitrina vendidas ahí) y deja el evento `cerrado`. Descuenta el stand (`fee_participacion`, solo en el primer corte y si `estado <> 'pagado'`) y el envío. Si llegan ventas después, volver a llamarlo crea un corte complementario.
+- **Vitrina**: `cerrar_mes_vitrina(evento, 'AAAA-MM')` corta las ventas hasta fin de mes (incluye lo vendido en pop-ups) y descuenta el fee mensual una vez por mes. El primer mes es diciembre 2026.
+- Los pop-ups con `eventos.liquidado_fuera` (Pop-Up #4, Fuerza Natural, Cuenca) se pagaron fuera de la app y no se cortan. Los productos propios (`es_dominga`) no generan liquidación.
+- `monto_final = total_marca − cargos + ajustes + saldo_anterior`. Si sale negativo queda `acumulado` y se resta en el siguiente corte de la marca. `pago_estado` se calcula solo; a mano solo se cambia entre `pendiente` y `acumulado` (acumular un monto positivo para pagarlo después).
+- Correcciones después del corte: `agregar_ajuste` (entra en la misma liquidación si aún es editable, si no queda pendiente para el siguiente corte). Anular una boleta ya cortada crea un ajuste de −margen_marca automático. `deshacer_corte` borra la liquidación si no tiene pagos ni se sumó a otra.
+- Facturas de la marca: estado, número, fecha y archivo en el bucket privado `facturas` (solo admins, URL firmada).
+- `lib/liquidaciones.ts` replica el cálculo para la vista previa (`previsualizarCorte`) y arma el reporte; `lib/liquidacion-pdf.ts` genera el PDF para la marca (import dinámico).
+
 ### Réplica TypeScript
 
 `lib/calculos.ts` replica esta lógica para previews en formularios. La fuente de verdad es la base de datos (triggers). Si hay divergencia, gana la DB.
@@ -106,7 +117,8 @@ valor_a_transferir = max(0, balance_real)
 │   │           ├── inventario/      # Módulo Inventario
 │   │           ├── promociones/     # Promociones por marca (solo admins; se abre desde Marcas)
 │           ├── ventas/          # Módulo Ventas
-│   │           └── reportes/        # Módulo Reportes + Liquidación
+│   │           ├── reportes/        # Módulo Reportes + Liquidación
+│   │           └── cortes/          # Cerrar evento / mes de Vitrina y lista de liquidaciones (solo admins; se abre desde Reportes)
 │   ├── actions/             # Server Actions (lógica de escritura)
 │   │   ├── auth.ts          ├── eventos.ts  ├── expositores.ts
 │   │   ├── productos.ts     ├── ventas.ts   ├── gastos.ts
@@ -121,6 +133,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── ventas/              # BoletaBuilder, BoletasHistory, BoletaDetalleModal, TransferenciaVerificacion, ExportVentasExcel
 │   ├── caja/                # CierreCaja, DescargasCaja
 │   ├── promociones/         # PromocionesClient, PromocionFormModal, PromoTag
+│   ├── liquidaciones/       # CortesClient, LiquidacionDetalle (ajustes, factura, PDF), EstadoChips
 │   └── reportes/            # LiquidacionCard, GastosPanel, ExportCSV, ReporteMarcaAcciones, VentasMarcaModal
 ├── lib/
 │   ├── calculos.ts          # Réplica TS de triggers financieros (solo para UI)
@@ -134,6 +147,8 @@ valor_a_transferir = max(0, balance_real)
 │   ├── promociones.ts       # Motor de promociones (vigencia, descuentos por unidad, textos)
 │   ├── marcas.ts            # normalizarNombre() (igual a la función SQL) y posiblesDuplicados()
 │   ├── productos-propios.ts # Margen (precio − costo) y ganancia por producto propio
+│   ├── liquidaciones.ts     # Meses cerrables, vista previa del corte y datos del reporte para la marca
+│   ├── liquidacion-pdf.ts   # PDF de la liquidación (jspdf); se importa dinámicamente
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -156,7 +171,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0010_errores_reintentos.sql        # registrar_boleta idempotente (p_id, p_fecha), boletas.sin_conexion, registro_errores
 │   │   ├── 0011_promociones.sql               # promociones, promocion_productos, ventas.descuento/promocion_id, liquidacion_marca.total_descuento
 │   │   ├── 0012_marcas.sql                    # marcas (una ficha por marca real), expositores.marca_id, unir_marcas()
-│   │   └── 0013_productos_propios.sql         # marcas.es_dominga, productos.costo_unitario, producto_costos, ventas.costo_unitario
+│   │   ├── 0013_productos_propios.sql         # marcas.es_dominga, productos.costo_unitario, producto_costos, ventas.costo_unitario
+│   │   └── 0014_liquidaciones.sql             # liquidaciones, cargos, ajustes, ventas.liquidacion_id, cerrar_evento, cerrar_mes_vitrina, bucket facturas
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -218,6 +234,8 @@ Tablas principales (todas con RLS activado):
 | `ventas` | Líneas de una boleta. Cachea `margen_marca` y `margen_dominga` al momento de la venta. `pvp` es lo cobrado; `descuento`, `promocion_id` y `promocion_nombre` guardan la promo aplicada. |
 | `promociones` / `promocion_productos` | Promos de una marca y los productos a los que aplican. |
 | `gastos` | Gastos del evento (solo visibles para owner). |
+| `liquidaciones` | Un corte por marca y período (pop-up o mes de Vitrina): totales, cargos, ajustes, saldo anterior, monto final, estado de pago y factura. Solo admins; se crean con RPC. |
+| `liquidacion_cargos` / `liquidacion_ajustes` | Descuentos a la marca (stand, fee, envío, otro) y correcciones con motivo. |
 
 Vistas: `liquidacion_marca`, `ventas_con_datos_facturacion`.
 
@@ -297,6 +315,7 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Historial y detalle de boletas
 - Fichas de marca (`/marcas`, solo admins): una por marca con todos sus espacios, ventas por espacio y por mes en la Vitrina, datos de contacto/banco y unión de fichas duplicadas (`unir_marcas`). Al sumar una marca a un espacio, el trigger `asignar_marca` la conecta a la ficha con el mismo nombre normalizado o crea una nueva. Al vender en un pop-up, cada producto muestra si es del Pop-up o de la Vitrina
 - Promociones por marca o producto (`/eventos/[id]/promociones`): se aplican solas al armar la venta, se muestran en inventario, ficha, búsqueda y carrito, y quedan guardadas por línea (promo y descuento). Reportes, Caja (resumen por marca) y Excel muestran los descuentos
+- Cortes y liquidaciones (`/eventos/[id]/cortes`, `/liquidaciones/[id]`): cerrar un pop-up o un mes de Vitrina con vista previa, descuentos y ajustes, saldo negativo que pasa al siguiente corte, factura de la marca con archivo, PDF para la marca (descargar o compartir por WhatsApp) y lista de liquidaciones en la ficha de la marca
 - PWA instalable
 - Deploy en Vercel + Supabase cloud
 

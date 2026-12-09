@@ -232,6 +232,7 @@ export type Database = {
       }
       eventos: {
         Row: {
+          liquidado_fuera: boolean
           creado_por: string | null
           tipo: string
           created_at: string
@@ -245,6 +246,7 @@ export type Database = {
           owner_id: string
         }
         Insert: {
+          liquidado_fuera?: boolean
           creado_por?: string | null
           tipo?: string
           created_at?: string
@@ -258,6 +260,7 @@ export type Database = {
           owner_id: string
         }
         Update: {
+          liquidado_fuera?: boolean
           creado_por?: string | null
           tipo?: string
           created_at?: string
@@ -374,6 +377,247 @@ export type Database = {
             columns: ["evento_id"]
             isOneToOne: false
             referencedRelation: "eventos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      liquidaciones: {
+        Row: {
+          acumulada_en: string | null
+          comision_dominga: number
+          creado_por: string | null
+          created_at: string
+          evento_id: string
+          expositor_id: string
+          factura_archivo: string | null
+          factura_estado: string
+          factura_fecha: string | null
+          factura_numero: string | null
+          id: string
+          marca_id: string
+          mes: string | null
+          monto_final: number
+          monto_pagado: number
+          nota: string | null
+          pago_estado: string
+          periodo_fin: string
+          periodo_inicio: string
+          saldo_anterior: number
+          tiene_iva: boolean
+          tipo: string
+          total_ajustes: number
+          total_cargos: number
+          total_cobrado: number
+          total_descuento: number
+          total_dominga: number
+          total_iva: number
+          total_lista: number
+          total_marca: number
+          unidades: number
+        }
+        Insert: {
+          acumulada_en?: string | null
+          comision_dominga: number
+          creado_por?: string | null
+          created_at?: string
+          evento_id: string
+          expositor_id: string
+          factura_archivo?: string | null
+          factura_estado?: string
+          factura_fecha?: string | null
+          factura_numero?: string | null
+          id?: string
+          marca_id: string
+          mes?: string | null
+          monto_final?: number
+          monto_pagado?: number
+          nota?: string | null
+          pago_estado?: string
+          periodo_fin: string
+          periodo_inicio: string
+          saldo_anterior?: number
+          tiene_iva?: boolean
+          tipo: string
+          total_ajustes?: number
+          total_cargos?: number
+          total_cobrado?: number
+          total_descuento?: number
+          total_dominga?: number
+          total_iva?: number
+          total_lista?: number
+          total_marca?: number
+          unidades?: number
+        }
+        Update: {
+          acumulada_en?: string | null
+          comision_dominga?: number
+          creado_por?: string | null
+          created_at?: string
+          evento_id?: string
+          expositor_id?: string
+          factura_archivo?: string | null
+          factura_estado?: string
+          factura_fecha?: string | null
+          factura_numero?: string | null
+          id?: string
+          marca_id?: string
+          mes?: string | null
+          monto_final?: number
+          monto_pagado?: number
+          nota?: string | null
+          pago_estado?: string
+          periodo_fin?: string
+          periodo_inicio?: string
+          saldo_anterior?: number
+          tiene_iva?: boolean
+          tipo?: string
+          total_ajustes?: number
+          total_cargos?: number
+          total_cobrado?: number
+          total_descuento?: number
+          total_dominga?: number
+          total_iva?: number
+          total_lista?: number
+          total_marca?: number
+          unidades?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "liquidaciones_marca_id_fkey"
+            columns: ["marca_id"]
+            isOneToOne: false
+            referencedRelation: "marcas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidaciones_expositor_id_fkey"
+            columns: ["expositor_id"]
+            isOneToOne: false
+            referencedRelation: "expositores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidaciones_evento_id_fkey"
+            columns: ["evento_id"]
+            isOneToOne: false
+            referencedRelation: "eventos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidaciones_acumulada_en_fkey"
+            columns: ["acumulada_en"]
+            isOneToOne: false
+            referencedRelation: "liquidaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      liquidacion_cargos: {
+        Row: {
+          concepto: string
+          creado_por: string | null
+          created_at: string
+          descripcion: string
+          id: string
+          liquidacion_id: string
+          monto: number
+        }
+        Insert: {
+          concepto: string
+          creado_por?: string | null
+          created_at?: string
+          descripcion: string
+          id?: string
+          liquidacion_id: string
+          monto: number
+        }
+        Update: {
+          concepto?: string
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string
+          id?: string
+          liquidacion_id?: string
+          monto?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "liquidacion_cargos_liquidacion_id_fkey"
+            columns: ["liquidacion_id"]
+            isOneToOne: false
+            referencedRelation: "liquidaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      liquidacion_ajustes: {
+        Row: {
+          creado_por: string | null
+          created_at: string
+          id: string
+          liquidacion_id: string | null
+          liquidacion_origen_id: string | null
+          marca_id: string
+          monto: number
+          motivo: string
+          venta_id: string | null
+        }
+        Insert: {
+          creado_por?: string | null
+          created_at?: string
+          id?: string
+          liquidacion_id?: string | null
+          liquidacion_origen_id?: string | null
+          marca_id: string
+          monto: number
+          motivo: string
+          venta_id?: string | null
+        }
+        Update: {
+          creado_por?: string | null
+          created_at?: string
+          id?: string
+          liquidacion_id?: string | null
+          liquidacion_origen_id?: string | null
+          marca_id?: string
+          monto?: number
+          motivo?: string
+          venta_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "liquidacion_ajustes_liquidacion_id_fkey"
+            columns: ["liquidacion_id"]
+            isOneToOne: false
+            referencedRelation: "liquidaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidacion_ajustes_liquidacion_origen_id_fkey"
+            columns: ["liquidacion_origen_id"]
+            isOneToOne: false
+            referencedRelation: "liquidaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidacion_ajustes_marca_id_fkey"
+            columns: ["marca_id"]
+            isOneToOne: false
+            referencedRelation: "marcas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidacion_ajustes_venta_id_fkey"
+            columns: ["venta_id"]
+            isOneToOne: false
+            referencedRelation: "ventas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidacion_ajustes_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -738,6 +982,7 @@ export type Database = {
       }
       ventas: {
         Row: {
+          liquidacion_id: string | null
           costo_unitario: number | null
           boleta_id: string
           cantidad: number
@@ -758,6 +1003,7 @@ export type Database = {
           pvp_unitario: number
         }
         Insert: {
+          liquidacion_id?: string | null
           costo_unitario?: number | null
           boleta_id: string
           cantidad?: number
@@ -778,6 +1024,7 @@ export type Database = {
           pvp_unitario: number
         }
         Update: {
+          liquidacion_id?: string | null
           costo_unitario?: number | null
           boleta_id?: string
           cantidad?: number
@@ -898,6 +1145,22 @@ export type Database = {
           p_id?: string | null
           p_fecha?: string | null
         }
+        Returns: string
+      }
+      cerrar_evento: {
+        Args: { p_evento_id: string }
+        Returns: number
+      }
+      cerrar_mes_vitrina: {
+        Args: { p_evento_id: string; p_mes: string }
+        Returns: number
+      }
+      deshacer_corte: {
+        Args: { p_liquidacion_id: string }
+        Returns: undefined
+      }
+      agregar_ajuste: {
+        Args: { p_liquidacion_id: string; p_monto: number; p_motivo: string }
         Returns: string
       }
       unir_marcas: {

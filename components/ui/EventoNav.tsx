@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Tag, Package, ShoppingBag, Wallet, BarChart3 } from "lucide-react";
 
-// Subpáginas que cuelgan de otra sección (Promociones se abre desde Marcas)
-const TAMBIEN: Record<string, string[]> = { expositores: ["promociones"] };
+// Subpáginas que cuelgan de otra sección (Promociones desde Marcas, Cortes desde Reportes)
+const TAMBIEN: Record<string, string[]> = { expositores: ["promociones"], reportes: ["cortes"] };
 
 const ITEMS = [
   { href: "expositores", label: "Marcas", icon: Tag, soloAdmin: true },
