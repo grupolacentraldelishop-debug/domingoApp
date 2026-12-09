@@ -30,6 +30,7 @@ margen_marca   = pvp × (1 - comision_dominga / 100)
 
 - Si la marca **tiene IVA 15%**: el PVP ya lo incluye. Se desglosa `precio_base = pvp / 1.15`, `iva_unitario = pvp - precio_base`. El reparto sigue aplicándose sobre el PVP completo.
 - Todos los valores monetarios se redondean a 2 decimales (`Math.round(n * 100) / 100`).
+- **Órdenes de ingreso**: si la marca tiene IVA, el PVP se ingresa con el 15% incluido; si no tiene IVA, se ingresa sin IVA. Si la orden trae un IVA distinto al de la marca, la app no elige sola: al importar pregunta si se corrigen los precios (la marca queda como está) o si se cambia el IVA de la marca (en el espacio y la ficha) y se usan los precios de la orden (`lib/orden-ingreso.ts`). Los márgenes siempre se calculan con la regla de reparto; nunca se adoptan los de la orden.
 - Defaults por evento: comisión 30%, fee $50, envío $0.
 
 ### Liquidación final por marca

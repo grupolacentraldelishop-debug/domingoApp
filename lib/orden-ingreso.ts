@@ -8,17 +8,51 @@ export interface FilaIngreso {
   detalle: string;
   nombre: string;
   cantidad: number;
-  /** Precio final que paga el cliente (con IVA si la marca lo cobra) */
+  /** Precio final que paga el cliente (con IVA si la marca lo cobra); null hasta decidir el IVA si hay conflicto */
   pvp: number | null;
+  /** Solo si la orden no coincide con el IVA de la marca: el precio según lo que se decida */
+  opciones?: { mantener: number | null; cambiar: number | null };
 }
+
+/** La orden trae precios con IVA y la marca está sin IVA (ordenConIva = true), o al revés */
+export interface ConflictoIva {
+  ordenConIva: boolean;
+}
+
+export type DecisionIva = "mantener" | "cambiar";
 
 export interface LecturaOrden {
   productos: FilaIngreso[];
   advertencias: string[];
   notas: string;
+  conflictoIva: ConflictoIva | null;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Precio de una fila según el IVA de la orden y el de la marca. Si no coinciden no se elige
+ * nada: se dejan las dos opciones para que la admin decida.
+ * - mantener: la marca sigue como está y el precio se ajusta (marca con IVA: +15%; sin IVA: precio sin IVA)
+ * - cambiar: la marca pasa a tener el IVA de la orden y se usan los precios de la orden tal cual
+ */
+export function precioSegunIva(
+  precio: { conIva: number | null; sinIva: number | null },
+  ordenConIva: boolean,
+  marcaConIva: boolean
+): Pick<FilaIngreso, "pvp" | "opciones"> {
+  const { conIva, sinIva } = precio;
+  if (ordenConIva === marcaConIva) return { pvp: ordenConIva ? conIva : sinIva };
+  const mantener = marcaConIva
+    ? sinIva !== null ? r2(sinIva * 1.15) : null
+    : sinIva ?? (conIva !== null ? r2(conIva / 1.15) : null);
+  return { pvp: null, opciones: { mantener, cambiar: ordenConIva ? conIva : sinIva } };
+}
+
+/** Aplica la decisión sobre el IVA a todas las filas */
+export function aplicarDecisionIva<T extends FilaIngreso>(productos: T[], decision: DecisionIva): T[] {
+  return productos.map((p) => (p.opciones ? { ...p, pvp: p.opciones[decision] } : p));
+}
 
 const norm = (v: unknown) =>
   String(v ?? "")
@@ -125,14 +159,11 @@ export function leerOrdenIngreso(
     break;
   }
 
-  if (pvpConIva && !marca.tieneIva) {
-    advertencias.push(`La orden trae precios con IVA, pero ${marca.nombre} está configurada sin IVA. Se usó el PVP + IVA de la orden.`);
-  }
-
   const productos: FilaIngreso[] = [];
   const sinPrecio: string[] = [];
   const sinCantidad: string[] = [];
-  let diferenciaMargen: { orden: number; app: number; base: number; pvp: number } | null = null;
+  let diferenciaMargen: { orden: number; app: number } | null = null;
+  const conflicto = pvpConIva !== marca.tieneIva;
 
   for (const r of filas.slice(fila + 1)) {
     const item = norm(celda(r, "item"));
@@ -144,13 +175,14 @@ export function leerOrdenIngreso(
     if (item.startsWith("ej")) continue;
     if (!nombre && !detalle && !codigo) continue;
 
-    const sinIva = aNumero(celda(r, "sinIva"));
-    let pvp = aNumero(celda(r, "pvp"));
-    if ((pvp === null || pvp <= 0) && sinIva !== null && sinIva > 0) {
-      pvp = marca.tieneIva ? r2(sinIva * 1.15) : sinIva;
-    }
-    if (pvp !== null && pvp <= 0) pvp = null;
-    if (pvp !== null) pvp = r2(pvp);
+    const positivo = (n: number | null) => (n !== null && n > 0 ? r2(n) : null);
+    const colSinIva = positivo(aNumero(celda(r, "sinIva")));
+    const colPvp = positivo(aNumero(celda(r, "pvp")));
+    // Precios tal como los trae la orden
+    const precio = pvpConIva
+      ? { conIva: colPvp ?? (colSinIva !== null ? r2(colSinIva * 1.15) : null), sinIva: colSinIva }
+      : { conIva: null, sinIva: colPvp ?? colSinIva };
+    const { pvp, opciones } = precioSegunIva(precio, pvpConIva, marca.tieneIva);
 
     let cantidad = aNumero(celda(r, "cantidad"));
     const etiqueta = codigo ?? (descripcionProducto({ nombre, detalle }) || "sin nombre");
@@ -158,26 +190,27 @@ export function leerOrdenIngreso(
       sinCantidad.push(etiqueta);
       cantidad = 1;
     }
-    if (pvp === null) sinPrecio.push(etiqueta);
+    if (precio.conIva === null && precio.sinIva === null) sinPrecio.push(etiqueta);
 
     const margenOrden = aNumero(celda(r, "margenMarca"));
-    if (!diferenciaMargen && pvp !== null && margenOrden !== null && margenOrden > 0) {
+    if (!conflicto && !diferenciaMargen && pvp !== null && margenOrden !== null && margenOrden > 0) {
       const app = calcularMargenes(pvp, marca.comision, marca.tieneIva).margenMarca;
       if (Math.abs(app - margenOrden) >= 0.01) {
-        diferenciaMargen = { orden: margenOrden, app, base: sinIva ?? margenOrden, pvp };
+        diferenciaMargen = { orden: margenOrden, app };
       }
     }
 
-    productos.push({ codigo, detalle, nombre, cantidad: Math.round(cantidad), pvp });
+    productos.push({ codigo, detalle, nombre, cantidad: Math.round(cantidad), pvp, ...(opciones ? { opciones } : {}) });
   }
 
   if (sinPrecio.length) advertencias.push(`Sin precio (complétalo en la tabla): ${sinPrecio.join(", ")}.`);
   if (sinCantidad.length) advertencias.push(`Sin cantidad, se puso 1: ${sinCantidad.join(", ")}.`);
+  const f = (n: number) => `$${n.toFixed(2).replace(".", ",")}`;
   if (diferenciaMargen) {
-    const f = (n: number) => `$${n.toFixed(2).replace(".", ",")}`;
     advertencias.push(
-      `En la orden el margen de la marca es ${f(diferenciaMargen.orden)} y en la app ${f(diferenciaMargen.app)} ` +
-        `(sobre un PVP de ${f(diferenciaMargen.pvp)}). La liquidación usa el cálculo de la app.`
+      `Los márgenes de la orden no siguen las reglas: a la marca le toca el ${100 - marca.comision}% del PVP` +
+        `${marca.tieneIva ? " con IVA incluido" : ""}. La tabla ya muestra los márgenes correctos ` +
+        `(ej. ${f(diferenciaMargen.app)} y no ${f(diferenciaMargen.orden)}).`
     );
   }
 
@@ -186,5 +219,6 @@ export function leerOrdenIngreso(
     productos,
     advertencias,
     notas: `Leído directo de la orden: ${productos.length} ${productos.length === 1 ? "producto" : "productos"}, ${unidades} ${unidades === 1 ? "unidad" : "unidades"}.`,
+    conflictoIva: conflicto ? { ordenConIva: pvpConIva } : null,
   };
 }

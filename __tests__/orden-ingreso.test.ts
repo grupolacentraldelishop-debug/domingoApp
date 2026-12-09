@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aNumero, descripcionProducto, leerOrdenIngreso } from "../lib/orden-ingreso";
+import { aNumero, aplicarDecisionIva, descripcionProducto, leerOrdenIngreso } from "../lib/orden-ingreso";
 
 const conIva: unknown[][] = [
   ["DOMINGA S.A.S"],
@@ -34,8 +34,9 @@ describe("leerOrdenIngreso", () => {
     ]);
     expect(r.advertencias.some((a) => a.includes("Sin precio") && a.includes("JB-X"))).toBe(true);
     expect(r.advertencias.some((a) => a.includes("Sin cantidad"))).toBe(true);
-    // La orden calcula el margen sobre el precio sin IVA ($28) y la app sobre el PVP ($32,20)
-    expect(r.advertencias.some((a) => a.includes("$28,00") && a.includes("$32,20"))).toBe(true);
+    // La orden calcula el margen sobre el precio sin IVA ($28); según las reglas va sobre el PVP ($32,20)
+    expect(r.advertencias.some((a) => a.includes("$32,20 y no $28,00"))).toBe(true);
+    expect(r.conflictoIva).toBeNull();
     expect(r.advertencias.some((a) => a.includes("dice que es de"))).toBe(false);
   });
 
@@ -48,10 +49,22 @@ describe("leerOrdenIngreso", () => {
     expect(r.advertencias).toEqual([]);
   });
 
-  test("avisa si la orden es de otra marca o trae IVA y la marca no", () => {
+  test("marca sin IVA con orden con IVA: no elige sola, deja las dos opciones", () => {
     const r = leerOrdenIngreso(conIva, { nombre: "Gorki", tieneIva: false, comision: 30 })!;
     expect(r.advertencias.some((a) => a.includes('"Jaybee Jeans"'))).toBe(true);
-    expect(r.advertencias.some((a) => a.includes("configurada sin IVA"))).toBe(true);
+    expect(r.conflictoIva).toEqual({ ordenConIva: true });
+    expect(r.productos.map((p) => p.pvp)).toEqual([null, null, null]);
+    // Mantener sin IVA: precio sin IVA de la orden. Cambiar a con IVA: PVP + IVA de la orden
+    expect(aplicarDecisionIva(r.productos, "mantener").map((p) => p.pvp)).toEqual([40, 35, null]);
+    expect(aplicarDecisionIva(r.productos, "cambiar").map((p) => p.pvp)).toEqual([46, 40.25, null]);
+  });
+
+  test("marca con IVA con orden sin IVA: mantener suma el 15%, cambiar usa la orden", () => {
+    const r = leerOrdenIngreso(sinIva, { nombre: "Quinde", tieneIva: true, comision: 30 })!;
+    expect(r.conflictoIva).toEqual({ ordenConIva: false });
+    expect(aplicarDecisionIva(r.productos, "mantener").map((p) => p.pvp)).toEqual([51.75, 46]);
+    expect(aplicarDecisionIva(r.productos, "cambiar").map((p) => p.pvp)).toEqual([45, 40]);
+    expect(r.advertencias).toEqual([]);
   });
 
   test("si no hay encabezados reconocibles devuelve null", () => {

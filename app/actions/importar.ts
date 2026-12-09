@@ -9,16 +9,14 @@ import Papa from "papaparse";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { descripcionProducto, esValido, leerOrdenIngreso, type FilaIngreso, type LecturaOrden } from "@/lib/orden-ingreso";
+import { descripcionProducto, esValido, leerOrdenIngreso, precioSegunIva, type FilaIngreso, type LecturaOrden } from "@/lib/orden-ingreso";
 
 export interface ParsedProducto extends FilaIngreso {
   valido: boolean;
 }
 
-export interface ParseResultado {
+export interface ParseResultado extends Omit<LecturaOrden, "productos"> {
   productos: ParsedProducto[];
-  advertencias: string[];
-  notas: string;
 }
 
 interface ExpositorData {
@@ -46,8 +44,8 @@ Analiza este documento de ingreso de inventario y registra los productos con la 
 Reglas importantes:
 - nombre es el nombre del producto (columna "Nombre" en la orden de Dominga)
 - detalle es la descripción: color, talla, material (columna "foto/descripción"); cadena vacía si no hay
-- pvp es el precio final al público en dólares (número positivo). Si hay columna "PVP + IVA", usa esa
-- Si el documento indica solo precios SIN IVA y la marca tiene IVA 15%, calcula pvp = precio_sin_iva * 1.15 y redondea a 2 decimales
+- pvp es el precio final al público en dólares tal como figura en el documento (número positivo). No sumes ni quites IVA: si hay columna "PVP + IVA" usa esa; si solo hay precios sin IVA, usa esos
+- En precios_con_iva indica si los pvp que registraste incluyen IVA (true), no lo incluyen (false) o no se puede saber (null). La app compara esto con el IVA de la marca y le pregunta a la usuaria qué hacer si no coinciden
 - Si no puedes determinar el pvp con certeza, usa null y menciona el producto en advertencias
 - Ignora filas de ejemplo y de totales
 - Detecta si algún nombre de marca en el documento no coincide con "${expositor.nombre}" y advierte
@@ -80,10 +78,11 @@ const registrarInventarioTool: Anthropic.Tool = {
           required: ["codigo", "nombre", "detalle", "pvp", "cantidad"],
         },
       },
+      precios_con_iva: { type: ["boolean", "null"], description: "Si los pvp registrados incluyen IVA" },
       advertencias: { type: "array", items: { type: "string" } },
       notas: { type: "string" },
     },
-    required: ["productos", "advertencias", "notas"],
+    required: ["productos", "precios_con_iva", "advertencias", "notas"],
   },
 };
 
@@ -98,6 +97,7 @@ const respuestaSchema = z.object({
       cantidad: z.number().nullish(),
     })
   ),
+  precios_con_iva: z.boolean().nullish(),
   advertencias: z.array(z.string()).nullish(),
   notas: z.string().nullish(),
 });
@@ -106,20 +106,30 @@ function conValidez(l: LecturaOrden): ParseResultado {
   return { ...l, productos: l.productos.map((p) => ({ ...p, valido: esValido(p) })) };
 }
 
-function normalizarRespuesta(input: unknown): ParseResultado | { error: string } {
+function normalizarRespuesta(input: unknown, expositor: ExpositorData): ParseResultado | { error: string } {
   const parsed = respuestaSchema.safeParse(input);
   if (!parsed.success) return { error: "La respuesta de Claude no tiene el formato esperado. Intenta de nuevo." };
 
+  // Si no se sabe si los precios traen IVA, se asume que siguen el IVA de la marca
+  const ordenConIva = parsed.data.precios_con_iva ?? expositor.tiene_iva;
   return conValidez({
-    productos: parsed.data.productos.map((p) => ({
-      codigo: p.codigo ?? null,
-      nombre: p.nombre ?? p.descripcion ?? "",
-      detalle: p.detalle ?? "",
-      pvp: p.pvp != null && p.pvp > 0 ? Math.round(p.pvp * 100) / 100 : null,
-      cantidad: p.cantidad != null && p.cantidad > 0 ? Math.round(p.cantidad) : 1,
-    })),
+    productos: parsed.data.productos.map((p) => {
+      const precio = p.pvp != null && p.pvp > 0 ? Math.round(p.pvp * 100) / 100 : null;
+      return {
+        codigo: p.codigo ?? null,
+        nombre: p.nombre ?? p.descripcion ?? "",
+        detalle: p.detalle ?? "",
+        cantidad: p.cantidad != null && p.cantidad > 0 ? Math.round(p.cantidad) : 1,
+        ...precioSegunIva(
+          ordenConIva ? { conIva: precio, sinIva: null } : { conIva: null, sinIva: precio },
+          ordenConIva,
+          expositor.tiene_iva
+        ),
+      };
+    }),
     advertencias: parsed.data.advertencias ?? [],
     notas: parsed.data.notas ?? "",
+    conflictoIva: ordenConIva !== expositor.tiene_iva ? { ordenConIva } : null,
   });
 }
 
@@ -201,7 +211,7 @@ export async function parsearIngreso(
 
     const toolUse = response.content.find((b) => b.type === "tool_use");
     if (!toolUse) return { error: "No se pudieron extraer productos del documento. Intenta de nuevo." };
-    return normalizarRespuesta(toolUse.input);
+    return normalizarRespuesta(toolUse.input, expositor);
   } catch (err) {
     await registrarError("leer documento con IA", err, { detalle: { archivo: extension, kb: Math.round(archivo.size / 1024) } });
     if (err instanceof Anthropic.APIConnectionTimeoutError) {
@@ -215,15 +225,32 @@ export async function parsearIngreso(
   }
 }
 
+/**
+ * Crea los productos de la orden. Si la admin decidió que la marca tiene otro IVA que el
+ * configurado (ivaNuevo), primero lo cambia en este espacio y en la ficha de la marca.
+ */
 export async function bulkCreateProductos(
   items: Omit<ParsedProducto, "valido">[],
   expositorId: string,
-  eventoId: string
+  eventoId: string,
+  ivaNuevo?: boolean
 ): Promise<{ creados: number } | { error: string }> {
   const validos = items.filter(esValido);
   if (validos.length === 0) return { error: "No hay productos para importar" };
 
   const supabase = createClient();
+
+  if (typeof ivaNuevo === "boolean") {
+    const { data: expositor, error: errExp } = await supabase
+      .from("expositores")
+      .update({ tiene_iva: ivaNuevo })
+      .eq("id", expositorId)
+      .select("marca_id")
+      .single();
+    if (errExp) return fallo("cambiar IVA de la marca al importar", errExp, { eventoId, detalle: { expositorId, ivaNuevo } });
+    const { error: errMarca } = await supabase.from("marcas").update({ tiene_iva: ivaNuevo }).eq("id", expositor.marca_id);
+    if (errMarca) return fallo("cambiar IVA de la ficha al importar", errMarca, { eventoId, detalle: { marcaId: expositor.marca_id, ivaNuevo } });
+  }
 
   const rows = validos.map((p) => ({
     expositor_id: expositorId,
@@ -237,5 +264,6 @@ export async function bulkCreateProductos(
   if (error) return fallo("importar productos", error, { eventoId, detalle: { filas: rows.length } });
 
   revalidatePath(`/eventos/${eventoId}/inventario`);
+  if (typeof ivaNuevo === "boolean") revalidatePath(`/eventos/${eventoId}/expositores`);
   return { creados: rows.length };
 }

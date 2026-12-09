@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { X, Upload, AlertTriangle, Info, CheckCircle, Loader2 } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { parsearIngreso, bulkCreateProductos, ParsedProducto } from "@/app/actions/importar";
-import { esValido } from "@/lib/orden-ingreso";
+import { aplicarDecisionIva, esValido, type ConflictoIva, type DecisionIva } from "@/lib/orden-ingreso";
 import { calcularMargenes } from "@/lib/calculos";
 import { formatMoney, cn } from "@/lib/utils";
 
@@ -96,6 +96,10 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
   const [advertencias, setAdvertencias] = useState<string[]>([]);
   const [notasParser, setNotasParser] = useState("");
   const [creadosCount, setCreadosCount] = useState(0);
+  // La orden trae un IVA distinto al de la marca: no se importa hasta que la admin decida
+  const [conflictoIva, setConflictoIva] = useState<ConflictoIva | null>(null);
+  const [decisionIva, setDecisionIva] = useState<DecisionIva | null>(null);
+  const tieneIva = decisionIva === "cambiar" && conflictoIva ? conflictoIva.ordenConIva : expositor.tiene_iva;
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -162,6 +166,8 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     setProductos(result.productos);
     setAdvertencias(result.advertencias);
     setNotasParser(result.notas);
+    setConflictoIva(result.conflictoIva);
+    setDecisionIva(null);
     setPaso("revision");
   }
 
@@ -172,7 +178,8 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     setPaso("importando");
     let result: Awaited<ReturnType<typeof bulkCreateProductos>>;
     try {
-      result = await bulkCreateProductos(validos, expositor.id, eventoId);
+      const ivaNuevo = decisionIva === "cambiar" && conflictoIva ? conflictoIva.ordenConIva : undefined;
+      result = await bulkCreateProductos(validos, expositor.id, eventoId, ivaNuevo);
     } catch {
       result = { error: "Se perdió la conexión al crear los productos. Revisa el inventario antes de volver a intentar." };
     }
@@ -194,7 +201,14 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     setProductos([]);
     setAdvertencias([]);
     setNotasParser("");
+    setConflictoIva(null);
+    setDecisionIva(null);
     setPaso("subir");
+  }
+
+  function decidirIva(d: DecisionIva) {
+    setDecisionIva(d);
+    setProductos((prev) => aplicarDecisionIva(prev, d).map((p) => ({ ...p, valido: esValido(p) })));
   }
 
   function updateProducto(idx: number, field: keyof ParsedProducto, value: string | number | null) {
@@ -212,12 +226,14 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     setProductos((prev) => prev.filter((_, i) => i !== idx));
   }
 
-  const validCount = productos.filter((p) => p.valido).length;
+  const falta = conflictoIva !== null && decisionIva === null;
+  const validCount = falta ? 0 : productos.filter((p) => p.valido).length;
+  const ejemplo = productos.find((p) => p.opciones?.mantener != null && p.opciones.cambiar != null)?.opciones;
   const totales = productos.reduce(
     (t, p) => {
       t.cantidad += p.cantidad;
       if (!p.pvp) return t;
-      const m = calcularMargenes(p.pvp, expositor.comision_dominga, expositor.tiene_iva);
+      const m = calcularMargenes(p.pvp, expositor.comision_dominga, tieneIva);
       t.margenMarca += m.margenMarca;
       t.margenDominga += m.margenDominga;
       t.base += m.precioBase;
@@ -228,7 +244,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
     },
     { cantidad: 0, margenMarca: 0, margenDominga: 0, base: 0, iva: 0, pvp: 0, valor: 0 }
   );
-  const warnCount = productos.filter((p) => !p.valido).length;
+  const warnCount = falta ? 0 : productos.filter((p) => !p.valido).length;
 
   return (
     <dialog
@@ -364,9 +380,21 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                 </div>
               )}
 
+              {conflictoIva && (
+                <DecisionIvaCard
+                  marca={expositor.nombre}
+                  marcaConIva={expositor.tiene_iva}
+                  ordenConIva={conflictoIva.ordenConIva}
+                  ejemplo={ejemplo}
+                  decision={decisionIva}
+                  onDecidir={decidirIva}
+                />
+              )}
+
               {/* Tabla: mismas columnas y orden que la orden de ingreso */}
+              {!falta && (
               <div className="overflow-x-auto -mx-5 px-5">
-                <table className={cn("w-full text-sm", expositor.tiene_iva ? "min-w-[1080px]" : "min-w-[900px]")}>
+                <table className={cn("w-full text-sm", tieneIva ? "min-w-[1080px]" : "min-w-[900px]")}>
                   <thead>
                     <tr className="text-left text-xs text-ink-muted border-b border-line align-bottom">
                       <th className="py-2 pr-2 w-6"><span className="sr-only">Estado</span></th>
@@ -377,19 +405,19 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                       <th className="py-2 pr-3 w-20 text-right">Cantidad</th>
                       <th className="py-2 pr-3 w-24 text-right">Margen marca {100 - expositor.comision_dominga}%</th>
                       <th className="py-2 pr-3 w-24 text-right">Margen Dominga {expositor.comision_dominga}%</th>
-                      {expositor.tiene_iva && (
+                      {tieneIva && (
                         <>
                           <th className="py-2 pr-3 w-24 text-right">Precio sin IVA</th>
                           <th className="py-2 pr-3 w-20 text-right">IVA</th>
                         </>
                       )}
-                      <th className="py-2 pr-3 w-28 text-right">{expositor.tiene_iva ? "PVP + IVA" : "PVP"}</th>
+                      <th className="py-2 pr-3 w-28 text-right">{tieneIva ? "PVP + IVA" : "PVP"}</th>
                       <th className="py-2 w-10"><span className="sr-only">Quitar</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {productos.map((p, i) => {
-                      const m = p.pvp ? calcularMargenes(p.pvp, expositor.comision_dominga, expositor.tiene_iva) : null;
+                      const m = p.pvp ? calcularMargenes(p.pvp, expositor.comision_dominga, tieneIva) : null;
                       const fila = `fila ${i + 1}`;
                       return (
                         <tr key={i} className={cn("align-top", !p.valido && "bg-amber-50")}>
@@ -441,7 +469,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                           </td>
                           <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.margenMarca) : "—"}</td>
                           <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.margenDominga) : "—"}</td>
-                          {expositor.tiene_iva && (
+                          {tieneIva && (
                             <>
                               <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.precioBase) : "—"}</td>
                               <td className="py-2.5 pr-3 text-right tabular-nums">{m ? formatMoney(m.ivaUnitario) : "—"}</td>
@@ -451,7 +479,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                             <PrecioCelda
                               valor={p.pvp}
                               onCambio={(v) => updateProducto(i, "pvp", v)}
-                              label={`${expositor.tiene_iva ? "PVP + IVA" : "PVP"} en dólares, ${fila}`}
+                              label={`${tieneIva ? "PVP + IVA" : "PVP"} en dólares, ${fila}`}
                             />
                           </td>
                           <td className="py-0.5">
@@ -479,7 +507,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                         <td className="py-2.5 pr-3 text-right">{totales.cantidad}</td>
                         <td className="py-2.5 pr-3 text-right">{formatMoney(totales.margenMarca)}</td>
                         <td className="py-2.5 pr-3 text-right">{formatMoney(totales.margenDominga)}</td>
-                        {expositor.tiene_iva && (
+                        {tieneIva && (
                           <>
                             <td className="py-2.5 pr-3 text-right">{formatMoney(totales.base)}</td>
                             <td className="py-2.5 pr-3 text-right">{formatMoney(totales.iva)}</td>
@@ -492,10 +520,13 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                   )}
                 </table>
               </div>
+              )}
+              {!falta && (
               <p className="text-xs text-ink-muted">
                 Los montos son por unidad, como en el Excel. Valor total de la mercadería (PVP × cantidad):{" "}
                 <span className="font-medium text-ink tabular-nums">{formatMoney(totales.valor)}</span>. Se guarda como “Nombre – Foto/descripción”.
               </p>
+              )}
 
               {productos.length === 0 && (
                 <p className="text-sm text-ink-muted text-center py-4">
@@ -523,15 +554,16 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
 
         {/* Footer */}
         {(paso === "revision" || paso === "listo") && (
-          <div className="px-5 py-4 border-t border-line shrink-0 flex items-center justify-between gap-3">
+          <div className="px-5 py-4 border-t border-line shrink-0 flex flex-wrap items-center justify-between gap-3">
             {paso === "revision" && (
               <>
                 <div className="text-xs text-ink-muted">
+                  {falta && <span className="text-amber-700">Elige qué hacer con el IVA</span>}
                   {validCount > 0 && <span className="text-emerald-700 font-medium">{validCount} listos</span>}
                   {validCount > 0 && warnCount > 0 && <span className="mx-1">·</span>}
                   {warnCount > 0 && <span className="text-amber-700">{warnCount} con advertencias</span>}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 ml-auto">
                   <button onClick={handleReset} className="btn-secondary text-sm whitespace-nowrap">
                     ← Volver
                   </button>
@@ -559,5 +591,81 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
         )}
       </div>
     </dialog>
+  );
+}
+
+const precio = (n: number) => `$${n.toFixed(2).replace(".", ",")}`;
+
+/** Pregunta qué hacer cuando la orden no trae el mismo IVA que tiene la marca */
+function DecisionIvaCard({
+  marca,
+  marcaConIva,
+  ordenConIva,
+  ejemplo,
+  decision,
+  onDecidir,
+}: {
+  marca: string;
+  marcaConIva: boolean;
+  ordenConIva: boolean;
+  ejemplo: { mantener: number | null; cambiar: number | null } | undefined;
+  decision: DecisionIva | null;
+  onDecidir: (d: DecisionIva) => void;
+}) {
+  const conSin = (iva: boolean) => (iva ? "con IVA" : "sin IVA");
+  const opciones: { valor: DecisionIva; titulo: string; detalle: string }[] = [
+    {
+      valor: "mantener",
+      titulo: `${marca} sigue ${conSin(marcaConIva)}: corregir los precios de la orden`,
+      detalle:
+        (marcaConIva ? "Se suma el 15% de IVA a cada precio." : "Se ingresa cada precio sin el IVA.") +
+        (ejemplo?.mantener != null && ejemplo.cambiar != null ? ` Ej.: ${precio(ejemplo.cambiar)} pasa a ${precio(ejemplo.mantener)}.` : ""),
+    },
+    {
+      valor: "cambiar",
+      titulo: `Cambiar ${marca} a ${conSin(ordenConIva)}: usar los precios de la orden`,
+      detalle:
+        `Los precios quedan como vienen. ${marca} pasa a ${conSin(ordenConIva)} en este espacio y en su ficha; ` +
+        "los productos que ya tenga aquí mantienen su precio y solo se recalcula el desglose de IVA.",
+    },
+  ];
+
+  return (
+    <fieldset className="rounded-lg border-2 border-amber-300 bg-amber-50 px-4 py-3 space-y-3">
+      <legend className="sr-only">Qué hacer con el IVA de la orden</legend>
+      <div className="flex gap-2 text-sm text-amber-900">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+        <p>
+          <span className="font-semibold">
+            {marca} está registrada {conSin(marcaConIva)}, pero la orden trae los precios {conSin(ordenConIva)}.
+          </span>{" "}
+          Confirma con la marca cuál es la correcta y elige qué hacer. Si no estás segura, vuelve atrás y consúltalo antes de importar.
+        </p>
+      </div>
+      <div className="space-y-2">
+        {opciones.map((o) => (
+          <label
+            key={o.valor}
+            className={cn(
+              "flex gap-3 rounded-lg border bg-white px-3 py-2.5 cursor-pointer min-h-touch",
+              decision === o.valor ? "border-peri-600 ring-1 ring-peri-600" : "border-line hover:border-peri-300"
+            )}
+          >
+            <input
+              type="radio"
+              name="decision-iva"
+              value={o.valor}
+              checked={decision === o.valor}
+              onChange={() => onDecidir(o.valor)}
+              className="mt-1 accent-peri-600"
+            />
+            <span className="text-sm">
+              <span className="font-medium text-ink block">{o.titulo}</span>
+              <span className="text-ink-muted">{o.detalle}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
