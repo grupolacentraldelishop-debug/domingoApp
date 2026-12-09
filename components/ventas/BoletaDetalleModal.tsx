@@ -260,7 +260,7 @@ export function BoletaDetalleModal({ boleta, eventoId, expositorNombre, onClose 
                           className={cn(
                             "min-h-touch px-3 rounded-full border text-sm transition-colors",
                             motivo === m
-                              ? "border-rose-700 bg-rose-700 text-white"
+                              ? "border-peri-700 bg-peri-700 text-white"
                               : "border-line-strong bg-surface text-ink hover:bg-cream-50"
                           )}
                         >

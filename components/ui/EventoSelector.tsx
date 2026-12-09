@@ -60,7 +60,7 @@ export function EventoSelector({
             >
               <span className="flex-1 min-w-0 truncate">{e.nombre}</span>
               {e.tipo === "vitrina" && (
-                <span className="ml-2 text-xs text-rose-700 font-medium shrink-0">Vitrina</span>
+                <span className="ml-2 text-xs text-peri-700 font-medium shrink-0">Vitrina</span>
               )}
             </Link>
           ))}
@@ -69,7 +69,7 @@ export function EventoSelector({
               <Link
                 href="/eventos/nuevo"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-1.5 min-h-touch px-3 text-sm text-rose-700 hover:bg-cream-100"
+                className="flex items-center gap-1.5 min-h-touch px-3 text-sm text-peri-700 hover:bg-cream-100"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nuevo espacio

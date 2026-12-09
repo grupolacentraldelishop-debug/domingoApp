@@ -63,14 +63,14 @@ export function GastosFijos({ fijos, categorias, mesActual }: { fijos: FijoVista
                 {f.progreso && (
                   <div className="mt-1.5 space-y-1">
                     <div
-                      className="h-1.5 rounded-full bg-cream-200 overflow-hidden"
+                      className="h-1.5 rounded-full bg-peri-100 overflow-hidden"
                       role="progressbar"
                       aria-label={`Cuotas pagadas de ${f.nombre}`}
                       aria-valuenow={f.progreso.pagadas}
                       aria-valuemin={0}
                       aria-valuemax={f.progreso.total}
                     >
-                      <div className="h-full bg-rose-700" style={{ width: `${(f.progreso.pagadas / f.progreso.total) * 100}%` }} />
+                      <div className="h-full bg-peri-500" style={{ width: `${(f.progreso.pagadas / f.progreso.total) * 100}%` }} />
                     </div>
                     <p className="text-xs">
                       {f.progreso.pagadas} de {f.progreso.total} cuotas pagadas · quedan {f.progreso.restantes} · falta{" "}

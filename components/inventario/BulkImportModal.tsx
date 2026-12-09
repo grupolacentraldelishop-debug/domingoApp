@@ -159,7 +159,7 @@ export function BulkImportModal({ expositor, eventoId, onClose }: Props) {
                 onClick={() => fileRef.current?.click()}
                 className={cn(
                   "border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors",
-                  dragging ? "border-rose-400 bg-rose-50" : "border-line hover:border-rose-300 hover:bg-cream-50",
+                  dragging ? "border-peri-500 bg-peri-50" : "border-line hover:border-peri-300 hover:bg-cream-50",
                   archivo && "border-emerald-400 bg-emerald-50"
                 )}
               >

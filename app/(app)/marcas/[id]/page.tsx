@@ -349,7 +349,7 @@ export default async function MarcaPage({
 
                 <Link
                   href={`/eventos/${p.espacio.id}/reportes`}
-                  className="inline-flex items-center gap-1 min-h-touch text-sm font-medium text-rose-700 hover:underline"
+                  className="inline-flex items-center gap-1 min-h-touch text-sm font-medium text-peri-700 hover:underline"
                 >
                   Ver reportes del espacio
                   <ChevronRight className="w-4 h-4" aria-hidden />

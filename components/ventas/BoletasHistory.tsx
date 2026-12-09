@@ -59,7 +59,7 @@ export function BoletasHistory({
                     {METODO_LABEL[b.metodo_pago] ?? b.metodo_pago}
                   </span>
                   {b.pide_factura && (
-                    <span className="text-xs bg-rose-100 px-1.5 py-0.5 rounded text-rose-700">
+                    <span className="text-xs bg-peri-100 px-1.5 py-0.5 rounded text-peri-800">
                       Factura
                     </span>
                   )}

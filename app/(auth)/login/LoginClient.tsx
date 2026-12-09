@@ -53,7 +53,7 @@ export function LoginClient() {
         </p>
         <button
           onClick={() => setMagicSent(false)}
-          className="mt-4 min-h-touch px-2 text-sm font-medium text-rose-700 hover:underline"
+          className="mt-4 min-h-touch px-2 text-sm font-medium text-peri-700 hover:underline"
         >
           Usar otro correo
         </button>
@@ -71,7 +71,7 @@ export function LoginClient() {
           onClick={() => setMode("magic")}
           aria-pressed={mode === "magic"}
           className={`flex-1 min-h-touch rounded font-medium transition-colors ${
-            mode === "magic" ? "bg-rose-700 text-white" : "bg-cream-100 text-ink-muted hover:text-ink"
+            mode === "magic" ? "bg-peri-700 text-white" : "bg-cream-100 text-ink-muted hover:text-ink"
           }`}
         >
           Enlace mágico
@@ -81,7 +81,7 @@ export function LoginClient() {
           onClick={() => setMode("password")}
           aria-pressed={mode === "password"}
           className={`flex-1 min-h-touch rounded font-medium transition-colors ${
-            mode === "password" ? "bg-rose-700 text-white" : "bg-cream-100 text-ink-muted hover:text-ink"
+            mode === "password" ? "bg-peri-700 text-white" : "bg-cream-100 text-ink-muted hover:text-ink"
           }`}
         >
           Contraseña
@@ -138,7 +138,7 @@ export function LoginClient() {
 
       <p className="text-center text-sm text-ink-muted">
         ¿Primera vez?{" "}
-        <Link href="/signup" className="text-rose-700 font-medium underline-offset-2 hover:underline">
+        <Link href="/signup" className="text-peri-700 font-medium underline-offset-2 hover:underline">
           Crear cuenta
         </Link>
       </p>

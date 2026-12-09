@@ -15,7 +15,7 @@ interface Props {
 
 const estadoBadge = {
   pendiente: { label: "Pendiente", className: "bg-cream-200 text-ink-muted" },
-  confirmado: { label: "Confirmada", className: "bg-rose-100 text-rose-700" },
+  confirmado: { label: "Confirmada", className: "bg-peri-100 text-peri-800" },
   pagado: { label: "Fee pagado", className: "bg-emerald-50 text-emerald-700" },
 } satisfies Record<string, { label: string; className: string }>;
 

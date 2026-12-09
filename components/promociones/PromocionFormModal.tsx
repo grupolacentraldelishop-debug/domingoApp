@@ -170,7 +170,7 @@ export function PromocionFormModal({ eventoId, marcas, promo, onClose }: Props) 
                   key={t.value}
                   className={cn(
                     "flex flex-col gap-0.5 rounded border px-3 py-2.5 cursor-pointer min-h-touch",
-                    tipo === t.value ? "border-rose-700 bg-rose-50 ring-1 ring-rose-700" : "border-line-strong bg-white"
+                    tipo === t.value ? "border-peri-600 bg-peri-50 ring-1 ring-peri-600" : "border-line-strong bg-white"
                   )}
                 >
                   <input

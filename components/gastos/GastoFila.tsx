@@ -134,7 +134,7 @@ export function GastoFila({ gasto: g, hoy, mostrarAmbito = true }: { gasto: Gast
                       onClick={() => setCuenta(c)}
                       className={cn(
                         "min-h-touch rounded-lg border text-sm",
-                        cuenta === c ? "border-rose-700 bg-rose-50 text-rose-800 font-medium" : "border-line bg-white"
+                        cuenta === c ? "border-peri-600 bg-peri-50 text-peri-800 font-medium" : "border-line bg-white"
                       )}
                     >
                       {CUENTAS[c]}

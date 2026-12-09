@@ -66,7 +66,7 @@ export default async function VentasPage({ params }: { params: { id: string } })
           <div className="flex flex-wrap gap-x-4">
             <Link
               href={`/eventos/${params.id}/ventas/historial`}
-              className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline"
+              className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-peri-700 hover:underline"
             >
               <ListFilter className="w-4 h-4" aria-hidden />
               Historial y filtros
@@ -74,7 +74,7 @@ export default async function VentasPage({ params }: { params: { id: string } })
             </Link>
             <Link
               href={`/eventos/${params.id}/ventas/anuladas`}
-              className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline"
+              className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-peri-700 hover:underline"
             >
               <Ban className="w-4 h-4" aria-hidden />
               Anuladas ({totalAnuladas})

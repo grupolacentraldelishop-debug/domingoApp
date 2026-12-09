@@ -7,7 +7,7 @@ import { rangoFechas } from "@/lib/espacios";
 
 const ESTADO_BADGE: Record<string, string> = {
   planeacion: "bg-cream-200 text-ink-muted",
-  en_curso: "bg-rose-100 text-rose-700",
+  en_curso: "bg-peri-100 text-peri-800",
   cerrado: "bg-line text-ink-muted",
 };
 
@@ -91,12 +91,12 @@ function Seccion({ titulo, espacios }: { titulo: string; espacios: Espacio[] }) 
           <li key={e.id}>
             <Link
               href={`/eventos/${e.id}`}
-              className="card block hover:border-rose-300 transition-colors"
+              className="card block hover:border-peri-300 transition-colors"
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-lg">{e.nombre}</h3>
                 {e.tipo === "vitrina" ? (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 inline-flex items-center gap-1 shrink-0">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-peri-100 text-peri-800 inline-flex items-center gap-1 shrink-0">
                     <Store className="w-3 h-3" aria-hidden /> Vitrina
                   </span>
                 ) : (

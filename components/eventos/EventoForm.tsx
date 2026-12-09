@@ -30,7 +30,7 @@ export function EventoForm() {
               className={cn(
                 "flex flex-col gap-1 rounded-lg border p-3 cursor-pointer transition-colors min-h-touch",
                 "has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-rose-700",
-                tipo === value ? "border-rose-700 bg-rose-50" : "border-line-strong bg-white hover:bg-cream-50"
+                tipo === value ? "border-peri-600 bg-peri-50" : "border-line-strong bg-white hover:bg-cream-50"
               )}
             >
               <input
