@@ -46,8 +46,10 @@ Analiza este documento de ingreso de inventario y registra los productos con la 
 Reglas importantes:
 - nombre es el nombre del producto (columna "Nombre" en la orden de Dominga)
 - detalle es la descripción: color, talla, material (columna "foto/descripción"); cadena vacía si no hay
-- pvp es el precio final al público en dólares (número positivo). Si hay columna "PVP + IVA", usa esa
-- Si el documento indica solo precios SIN IVA y la marca tiene IVA 15%, calcula pvp = precio_sin_iva * 1.15 y redondea a 2 decimales
+- pvp es el precio final al público en dólares (número positivo), y sigue estas reglas sin excepción:
+  - Si la marca tiene IVA 15%, el pvp siempre incluye el IVA: usa la columna "PVP + IVA" si existe; si el documento solo trae precios sin IVA, calcula pvp = precio_sin_iva * 1.15 y redondea a 2 decimales
+  - Si la marca no tiene IVA, el pvp nunca incluye IVA: si el documento trae precios con IVA, usa el precio sin IVA (o precio_con_iva / 1.15, redondeado a 2 decimales)
+  - Cuando corrijas precios por estas reglas, dilo en advertencias
 - Si no puedes determinar el pvp con certeza, usa null y menciona el producto en advertencias
 - Ignora filas de ejemplo y de totales
 - Detecta si algún nombre de marca en el documento no coincide con "${expositor.nombre}" y advierte

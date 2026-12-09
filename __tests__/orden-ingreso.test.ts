@@ -34,8 +34,9 @@ describe("leerOrdenIngreso", () => {
     ]);
     expect(r.advertencias.some((a) => a.includes("Sin precio") && a.includes("JB-X"))).toBe(true);
     expect(r.advertencias.some((a) => a.includes("Sin cantidad"))).toBe(true);
-    // La orden calcula el margen sobre el precio sin IVA ($28) y la app sobre el PVP ($32,20)
-    expect(r.advertencias.some((a) => a.includes("$28,00") && a.includes("$32,20"))).toBe(true);
+    // La orden calcula el margen sobre el precio sin IVA ($28); según las reglas va sobre el PVP ($32,20)
+    expect(r.advertencias.some((a) => a.includes("$32,20 y no $28,00"))).toBe(true);
+    expect(r.advertencias.some((a) => a.includes("15%"))).toBe(false);
     expect(r.advertencias.some((a) => a.includes("dice que es de"))).toBe(false);
   });
 
@@ -48,10 +49,17 @@ describe("leerOrdenIngreso", () => {
     expect(r.advertencias).toEqual([]);
   });
 
-  test("avisa si la orden es de otra marca o trae IVA y la marca no", () => {
+  test("marca sin IVA con orden con IVA: se ingresa el precio sin IVA", () => {
     const r = leerOrdenIngreso(conIva, { nombre: "Gorki", tieneIva: false, comision: 30 })!;
     expect(r.advertencias.some((a) => a.includes('"Jaybee Jeans"'))).toBe(true);
-    expect(r.advertencias.some((a) => a.includes("configurada sin IVA"))).toBe(true);
+    expect(r.advertencias.some((a) => a.includes("no cobra IVA") && a.includes("$46,00 → $40,00"))).toBe(true);
+    expect(r.productos.map((p) => p.pvp)).toEqual([40, 35, null]);
+  });
+
+  test("marca con IVA con orden sin IVA: se suma el 15% al PVP", () => {
+    const r = leerOrdenIngreso(sinIva, { nombre: "Quinde", tieneIva: true, comision: 30 })!;
+    expect(r.productos.map((p) => p.pvp)).toEqual([51.75, 46]);
+    expect(r.advertencias.some((a) => a.includes("cobra IVA") && a.includes("$45,00 → $51,75"))).toBe(true);
   });
 
   test("si no hay encabezados reconocibles devuelve null", () => {

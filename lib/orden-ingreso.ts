@@ -125,14 +125,13 @@ export function leerOrdenIngreso(
     break;
   }
 
-  if (pvpConIva && !marca.tieneIva) {
-    advertencias.push(`La orden trae precios con IVA, pero ${marca.nombre} está configurada sin IVA. Se usó el PVP + IVA de la orden.`);
-  }
-
   const productos: FilaIngreso[] = [];
   const sinPrecio: string[] = [];
   const sinCantidad: string[] = [];
-  let diferenciaMargen: { orden: number; app: number; base: number; pvp: number } | null = null;
+  let diferenciaMargen: { orden: number; app: number } | null = null;
+  // Correcciones según las reglas: marca con IVA → PVP con 15% incluido; marca sin IVA → precio sin IVA
+  let sumoIva: { antes: number; despues: number } | null = null;
+  let quitoIva: { antes: number; despues: number } | null = null;
 
   for (const r of filas.slice(fila + 1)) {
     const item = norm(celda(r, "item"));
@@ -144,13 +143,26 @@ export function leerOrdenIngreso(
     if (item.startsWith("ej")) continue;
     if (!nombre && !detalle && !codigo) continue;
 
-    const sinIva = aNumero(celda(r, "sinIva"));
-    let pvp = aNumero(celda(r, "pvp"));
-    if ((pvp === null || pvp <= 0) && sinIva !== null && sinIva > 0) {
-      pvp = marca.tieneIva ? r2(sinIva * 1.15) : sinIva;
+    const positivo = (n: number | null) => (n !== null && n > 0 ? r2(n) : null);
+    const sinIva = positivo(aNumero(celda(r, "sinIva")));
+    const pvpOrden = positivo(aNumero(celda(r, "pvp")));
+    let conIva: number | null = null;
+    let base: number | null = null;
+    if (pvpOrden !== null && pvpConIva) {
+      conIva = pvpOrden;
+      base = sinIva ?? r2(pvpOrden / 1.15);
+    } else {
+      base = pvpOrden ?? sinIva;
     }
-    if (pvp !== null && pvp <= 0) pvp = null;
-    if (pvp !== null) pvp = r2(pvp);
+
+    let pvp: number | null;
+    if (marca.tieneIva) {
+      pvp = conIva ?? (base !== null ? r2(base * 1.15) : null);
+      if (conIva === null && base !== null && pvp !== null && !sumoIva) sumoIva = { antes: base, despues: pvp };
+    } else {
+      pvp = base;
+      if (conIva !== null && base !== null && !quitoIva) quitoIva = { antes: conIva, despues: base };
+    }
 
     let cantidad = aNumero(celda(r, "cantidad"));
     const etiqueta = codigo ?? (descripcionProducto({ nombre, detalle }) || "sin nombre");
@@ -164,7 +176,7 @@ export function leerOrdenIngreso(
     if (!diferenciaMargen && pvp !== null && margenOrden !== null && margenOrden > 0) {
       const app = calcularMargenes(pvp, marca.comision, marca.tieneIva).margenMarca;
       if (Math.abs(app - margenOrden) >= 0.01) {
-        diferenciaMargen = { orden: margenOrden, app, base: sinIva ?? margenOrden, pvp };
+        diferenciaMargen = { orden: margenOrden, app };
       }
     }
 
@@ -173,11 +185,24 @@ export function leerOrdenIngreso(
 
   if (sinPrecio.length) advertencias.push(`Sin precio (complétalo en la tabla): ${sinPrecio.join(", ")}.`);
   if (sinCantidad.length) advertencias.push(`Sin cantidad, se puso 1: ${sinCantidad.join(", ")}.`);
-  if (diferenciaMargen) {
-    const f = (n: number) => `$${n.toFixed(2).replace(".", ",")}`;
+  const f = (n: number) => `$${n.toFixed(2).replace(".", ",")}`;
+  if (sumoIva) {
     advertencias.push(
-      `En la orden el margen de la marca es ${f(diferenciaMargen.orden)} y en la app ${f(diferenciaMargen.app)} ` +
-        `(sobre un PVP de ${f(diferenciaMargen.pvp)}). La liquidación usa el cálculo de la app.`
+      `${marca.nombre} cobra IVA, pero la orden trae los precios sin IVA. Según las reglas se sumó el 15% al PVP ` +
+        `(ej. ${f(sumoIva.antes)} → ${f(sumoIva.despues)}). Pídele a la marca que corrija su orden.`
+    );
+  }
+  if (quitoIva) {
+    advertencias.push(
+      `${marca.nombre} no cobra IVA, pero la orden trae los precios con IVA. Según las reglas se ingresó el precio sin IVA ` +
+        `(ej. ${f(quitoIva.antes)} → ${f(quitoIva.despues)}). Pídele a la marca que corrija su orden.`
+    );
+  }
+  if (diferenciaMargen) {
+    advertencias.push(
+      `Los márgenes de la orden no siguen las reglas: a la marca le toca el ${100 - marca.comision}% del PVP` +
+        `${marca.tieneIva ? " con IVA incluido" : ""}. La tabla ya muestra los márgenes correctos ` +
+        `(ej. ${f(diferenciaMargen.app)} y no ${f(diferenciaMargen.orden)}).`
     );
   }
 
