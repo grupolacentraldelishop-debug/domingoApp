@@ -23,6 +23,10 @@ import {
 } from "@/lib/liquidaciones";
 import { cn, formatMoney } from "@/lib/utils";
 import { EstadoChips } from "./EstadoChips";
+import { METODO_PAGO_MARCA } from "@/lib/pagos";
+
+const fechaDia = (d: string) =>
+  new Intl.DateTimeFormat("es-EC", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 
 interface Props {
   liquidacion: {
@@ -34,6 +38,8 @@ interface Props {
     facturaFecha: string | null;
     facturaArchivo: string | null;
     editable: boolean;
+    marcaId: string;
+    montoPagado: number;
   };
   datos: DatosLiquidacion;
   cargos: { id: string; concepto: string; descripcion: string; monto: number }[];
@@ -44,6 +50,7 @@ interface Props {
   telefono: string | null;
   absorbidas: { id: string; periodo: string; saldo: number }[];
   destino: { id: string; periodo: string } | null;
+  pagos: { id: string; fecha: string; monto: number; metodo: string; comprobante: string | null; anulado: boolean }[];
 }
 
 const fechaCorta = (iso: string) =>
@@ -68,6 +75,7 @@ export function LiquidacionDetalle({
   telefono,
   absorbidas,
   destino,
+  pagos,
 }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -297,7 +305,30 @@ export function LiquidacionDetalle({
         <p className="text-sm">
           Estado: <strong>{ESTADO_PAGO[l.pagoEstado] ?? l.pagoEstado}</strong>
         </p>
-        <p className="text-xs text-ink-muted">Los pagos a la marca se registrarán en la siguiente fase.</p>
+        {l.montoPagado > 0 && (
+          <p className="text-sm tabular-nums">
+            Pagado {formatMoney(l.montoPagado)}
+            {datos.montoFinal - l.montoPagado > 0.004 && ` · falta ${formatMoney(datos.montoFinal - l.montoPagado)}`}
+          </p>
+        )}
+        {pagos.length > 0 && (
+          <ul className="text-sm divide-y divide-line border-y border-line">
+            {pagos.map((p) => (
+              <li key={p.id} className={cn("flex justify-between gap-3 py-1.5", p.anulado && "text-ink-muted line-through")}>
+                <span className="min-w-0">
+                  {fechaDia(p.fecha)} · {METODO_PAGO_MARCA[p.metodo] ?? p.metodo}
+                  {p.comprobante && ` · ${p.comprobante}`}
+                </span>
+                <span className="tabular-nums shrink-0">{formatMoney(p.monto)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!destino && datos.montoFinal - l.montoPagado > 0.004 && (
+          <Link href={`/marcas/${l.marcaId}?pagar=${l.id}#pagos-titulo`} className="btn-primary w-full sm:w-auto">
+            Registrar pago
+          </Link>
+        )}
         {l.editable && !negativo && datos.montoFinal > 0 && (
           <button
             className="btn-secondary w-full sm:w-auto"
