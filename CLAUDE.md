@@ -83,6 +83,14 @@ valor_a_transferir = max(0, balance_real)
 - Cargados: Pago a Vicky $50, Verificación de Instagram $10 y Cuota mensual $500 (14 cuotas), todos el día 1 desde diciembre 2026.
 - Las cuentas son dos: banco y efectivo (los pagos a marcas usan transferencia = banco, efectivo = efectivo).
 
+### Cuentas (desde `0018_saldos_iniciales.sql`)
+
+- `/cuentas` ("¿Cómo están las cuentas?", solo admins) se calcula en vivo con `lib/cuentas.ts`; no guarda totales.
+- **Debería haber** en cada cuenta = saldo de partida (`saldos_iniciales`: fecha y monto por cuenta, editable) + ventas cobradas − pagos a marcas − gastos pagados, desde esa fecha. Efectivo va a efectivo; tarjeta y transferencia al banco (las transferencias solo cuando están verificadas). Pagos a marcas: transferencia = banco.
+- **Les debes a las marcas** = liquidaciones sin pagar (incluye acumuladas) + margen de ventas que todavía no entran en un corte + ajustes pendientes. No cuenta productos propios ni pop-ups `liquidado_fuera`.
+- **Te deben** = marcas con saldo a favor de Dominga + transferencias de clientes sin verificar.
+- **Dinero realmente tuyo** = debería haber − les debes a las marcas − gastos pendientes.
+
 ### Réplica TypeScript
 
 `lib/calculos.ts` replica esta lógica para previews en formularios. La fuente de verdad es la base de datos (triggers). Si hay divergencia, gana la DB.
@@ -168,6 +176,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── liquidacion-pdf.ts   # PDF de la liquidación (jspdf); se importa dinámicamente
 │   ├── pagos.ts             # Reparto propuesto de un pago entre liquidaciones y textos del desglose
 │   ├── gastos.ts            # Estado y saldo de un gasto, avance de cuotas, meses
+│   ├── cuentas.ts           # Debería haber por cuenta, deuda por marca, cobrado por método
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -194,7 +203,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0014_liquidaciones.sql             # liquidaciones, cargos, ajustes, ventas.liquidacion_id, cerrar_evento, cerrar_mes_vitrina, bucket facturas
 │   │   ├── 0015_pagos_marca.sql               # pagos_marca, pago_aplicaciones, registrar_pago_marca, anular_pago_marca
 │   │   ├── 0016_gastos.sql                    # categorias_gasto, gastos_fijos, gasto_pagos, gastos ampliado, generar_gastos_fijos, bucket gastos
-│   │   └── 0017_gastos_saldo.sql              # gastos.saldo (lo que falta pagar)
+│   │   ├── 0017_gastos_saldo.sql              # gastos.saldo (lo que falta pagar)
+│   │   └── 0018_saldos_iniciales.sql          # Saldo de partida del banco y del efectivo
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -342,7 +352,8 @@ bunx supabase gen types typescript --project-id snmhninlktyooswnuihi > lib/supab
 - Cortes y liquidaciones (`/eventos/[id]/cortes`, `/liquidaciones/[id]`): cerrar un pop-up o un mes de Vitrina con vista previa, descuentos y ajustes, saldo negativo que pasa al siguiente corte, factura de la marca con archivo, PDF para la marca (descargar o compartir por WhatsApp) y lista de liquidaciones en la ficha de la marca
 - Pagos a marcas (ficha de la marca): un pago cubre una o varias liquidaciones con reparto propuesto y editable, pagos parciales, historial con desglose, anulación con motivo y aviso por WhatsApp
 - Gastos (`/gastos`, solo admins): por pagar, gastos del mes con total por categoría, pagos parciales con cuenta (banco/efectivo), foto del recibo, gastos fijos que se generan solos cada mes (con avance de cuotas) y categorías editables. Cada evento registra sus gastos en Reportes
-- En el celular, Marcas, Gastos, Equipo y Cerrar sesión están en el menú del encabezado
+- ¿Cómo están las cuentas? (`/cuentas`): debería haber en banco y efectivo con el cálculo explicado, lo que se les debe a las marcas, gastos pendientes, lo que te deben, dinero realmente tuyo y lo cobrado por método en cada mes
+- En el celular, Cuentas, Marcas, Gastos, Equipo y Cerrar sesión están en el menú del encabezado
 - PWA instalable
 - Deploy en Vercel + Supabase cloud
 
