@@ -50,6 +50,13 @@ valor_a_transferir = max(0, balance_real)
 - El IVA no cambia de regla: es informativo y va incluido en lo cobrado (el reporte por marca desglosa la base sobre el precio con descuento).
 - El cálculo vive en `lib/promociones.ts` (centavos, cada unidad recibe como mucho una promo, primero la que más descuenta). Corre en el celular para mostrar el total y en `registrarBoleta` para validarlo: si no coincide en una venta en vivo pide confirmar de nuevo; en una venta guardada sin conexión se respeta lo cobrado y queda en el registro técnico. El RPC valida que el descuento esté entre 0 y el precio y que la promo sea de la marca del producto.
 
+### Productos propios (desde `0013_productos_propios.sql`)
+
+- Son los productos de la ficha de marca con `es_dominga` ("Dominga"). Su participación en cada espacio tiene comisión 100%, sin fee ni envío (trigger `expositores_dominga`), así que todo lo cobrado es de Dominga y no se liquida a nadie.
+- `productos.costo_unitario` es opcional. Cada venta guarda el costo de ese momento en `ventas.costo_unitario` (trigger `ventas_guardar_costo`); las ventas anteriores a la fase E no tienen costo.
+- Ganancia = cobrado − costo × cantidad, solo sobre ventas con costo (`lib/productos-propios.ts`). En Reportes, "Utilidad neta" resta también el costo de los propios vendidos.
+- En Inventario se crean con "Producto propio" o eligiendo el tipo "Propio" en el formulario; si Dominga no está en el espacio, `createProductoPropio` la suma.
+
 ### Réplica TypeScript
 
 `lib/calculos.ts` replica esta lógica para previews en formularios. La fuente de verdad es la base de datos (triggers). Si hay divergencia, gana la DB.
@@ -126,6 +133,7 @@ valor_a_transferir = max(0, balance_real)
 │   ├── caja.ts              # Día en hora de Ecuador, resumen del día por método/vendedora/marca y cuadre de caja
 │   ├── promociones.ts       # Motor de promociones (vigencia, descuentos por unidad, textos)
 │   ├── marcas.ts            # normalizarNombre() (igual a la función SQL) y posiblesDuplicados()
+│   ├── productos-propios.ts # Margen (precio − costo) y ganancia por producto propio
 │   ├── excel.ts             # descargarExcel(): arma y baja un .xlsx con import dinámico de xlsx
 │   ├── boletas.ts           # Select, tipos y mapeo de boletas con detalle; marcas vendibles en un espacio; motivos de anulación
 │   ├── utils.ts             # Helpers genéricos (cn, formatMoney, formatDate, formatDateTime en 24 h)
@@ -147,7 +155,8 @@ valor_a_transferir = max(0, balance_real)
 │   │   ├── 0009_transferencias_pasadas_verificadas.sql # Marca como verificadas las transferencias anteriores a dic 2026
 │   │   ├── 0010_errores_reintentos.sql        # registrar_boleta idempotente (p_id, p_fecha), boletas.sin_conexion, registro_errores
 │   │   ├── 0011_promociones.sql               # promociones, promocion_productos, ventas.descuento/promocion_id, liquidacion_marca.total_descuento
-│   │   └── 0012_marcas.sql                    # marcas (una ficha por marca real), expositores.marca_id, unir_marcas()
+│   │   ├── 0012_marcas.sql                    # marcas (una ficha por marca real), expositores.marca_id, unir_marcas()
+│   │   └── 0013_productos_propios.sql         # marcas.es_dominga, productos.costo_unitario, producto_costos, ventas.costo_unitario
 │   └── seed.sql             # Pop-Up #4 + 11 marcas iniciales (idempotente)
 ├── __tests__/
 │   ├── calculos.test.ts     # 100% cobertura de lib/calculos.ts con bun test
@@ -201,7 +210,8 @@ Tablas principales (todas con RLS activado):
 | `profiles` | Extiende `auth.users`. Tiene `rol: 'owner' | 'colaborador'`. |
 | `eventos` | Cada pop-up. `owner_id` FK a profiles. Estados: `planeacion / en_curso / cerrado`. |
 | `evento_colaboradores` | Vendedoras invitadas a un evento (relación M:M). |
-| `marcas` | Ficha única de cada marca real (contacto, RUC, datos bancarios, comisión e IVA por defecto). |
+| `marcas` | Ficha única de cada marca real (contacto, RUC, datos bancarios, comisión e IVA por defecto). `es_dominga` marca la ficha de productos propios (solo una). |
+| `producto_costos` | Historial de cambios de costo de productos propios (lo llena un trigger). |
 | `expositores` | Participación de una marca en un espacio (`marca_id`). Tiene `tiene_iva`, `comision_dominga`, `fee_participacion`, `pago_envio`, `estado`. |
 | `productos` | SKUs de una marca. Columnas calculadas por trigger: `precio_base`, `iva_unitario`, `margen_marca`, `margen_dominga`. Constraint: `vendidos <= cantidad`. |
 | `boletas` | Cabecera de una venta. Tiene `metodo_pago`, `pide_factura`, datos del cliente para factura, `estado: 'registrada' | 'anulada'`. |

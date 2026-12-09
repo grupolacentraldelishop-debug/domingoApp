@@ -8,9 +8,10 @@ import { updateProductoField, deleteProducto } from "@/app/actions/productos";
 import { ProductoDetalleModal } from "./ProductoDetalleModal";
 import { PromoTag } from "@/components/promociones/PromoTag";
 import { promoVigente, type Promo } from "@/lib/promociones";
+import { margenPropio, textoMargen } from "@/lib/productos-propios";
 
 type Producto = Tables<"productos">;
-type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva">;
+type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva"> & { propio?: boolean };
 
 interface Props {
   producto: Producto;
@@ -19,7 +20,7 @@ interface Props {
   promos: Promo[];
 }
 
-type EditableField = "descripcion" | "codigo" | "pvp" | "cantidad";
+type EditableField = "descripcion" | "codigo" | "pvp" | "cantidad" | "costo_unitario";
 
 export function ProductoCard({ producto, eventoId, expositor, promos }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -49,6 +50,8 @@ export function ProductoCard({ producto, eventoId, expositor, promos }: Props) {
   }
 
   const disponibles = producto.cantidad - producto.vendidos;
+  const propio = !!expositor?.propio;
+  const margen = propio ? margenPropio(producto.pvp, producto.costo_unitario) : null;
 
   return (
     <div className={cn("card text-sm", saving && "opacity-60")}>
@@ -132,7 +135,36 @@ export function ProductoCard({ producto, eventoId, expositor, promos }: Props) {
         </div>
       </div>
 
-      {producto.margen_marca != null && (
+      {propio && (
+        <div className="grid grid-cols-3 gap-2 mt-2 pt-2 border-t border-line">
+          <div>
+            <p className="text-xs text-ink-subtle">Costo</p>
+            <InlineField
+              value={producto.costo_unitario == null ? "" : String(producto.costo_unitario)}
+              onSave={(v) => saveField("costo_unitario", v)}
+              placeholder="Agregar"
+              type="number"
+              prefix={producto.costo_unitario == null ? undefined : "$"}
+              className="font-semibold"
+            />
+          </div>
+          <div className="col-span-2">
+            <p className="text-xs text-ink-subtle">Ganancia por unidad</p>
+            <p
+              className={cn(
+                "font-semibold min-h-touch flex items-center",
+                margen && margen.monto < 0 ? "text-rose-700" : "text-emerald-800"
+              )}
+            >
+              {margen ? textoMargen(margen) : (
+                <span className="text-ink-muted font-normal text-xs">Falta el costo</span>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!propio && producto.margen_marca != null && (
         <>
           <button
             onClick={() => setExpanded((x) => !x)}

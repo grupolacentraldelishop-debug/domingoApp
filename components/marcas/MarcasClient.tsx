@@ -10,6 +10,8 @@ import { cn, formatMoney } from "@/lib/utils";
 export interface MarcaResumen {
   id: string;
   nombre: string;
+  /** Ficha de Dominga (productos propios) */
+  propia: boolean;
   espacios: { nombre: string; tipo: string }[];
   vendido: number;
 }
@@ -37,7 +39,9 @@ export function MarcasClient({ marcas }: { marcas: MarcaResumen[] }) {
     localStorage.setItem(CLAVE_DESCARTADOS, JSON.stringify(Array.from(next)));
   }
 
-  const duplicados = posiblesDuplicados(marcas).filter((p) => !descartados.has(clavePar(p.a.id, p.b.id)));
+  const duplicados = posiblesDuplicados(marcas.filter((m) => !m.propia)).filter(
+    (p) => !descartados.has(clavePar(p.a.id, p.b.id))
+  );
   const termino = normalizarNombre(busqueda);
   const filtradas = termino ? marcas.filter((m) => normalizarNombre(m.nombre).includes(termino)) : marcas;
 
@@ -92,7 +96,10 @@ export function MarcasClient({ marcas }: { marcas: MarcaResumen[] }) {
             <li key={m.id}>
               <Link href={`/marcas/${m.id}`} className="flex items-center gap-3 px-4 py-3 min-h-touch hover:bg-cream-50">
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium break-words">{m.nombre}</p>
+                  <p className="font-medium break-words">
+                    {m.nombre}
+                    {m.propia && <span className="ml-2 text-xs font-medium text-rose-800">Productos propios</span>}
+                  </p>
                   <p className="text-xs text-ink-muted mt-0.5">
                     {m.espacios.length === 0
                       ? "Sin espacios"

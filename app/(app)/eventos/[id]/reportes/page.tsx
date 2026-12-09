@@ -6,6 +6,8 @@ import { ExportCSV } from "@/components/reportes/ExportCSV";
 import { construirReporteMarca } from "@/lib/reporte-marca";
 import { Tables, Views } from "@/lib/supabase/types";
 import { getPerfil } from "@/lib/perfil";
+import { gananciaPropios, type VentaPropia } from "@/lib/productos-propios";
+import { GananciaPropios } from "@/components/reportes/GananciaPropios";
 
 export default async function ReportesPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -22,6 +24,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
     { data: productos },
     { data: vitrinaVendidaAqui },
     { data: vendidoEnEventos },
+    { data: ventasPropias },
   ] = await Promise.all([
     supabase
       .from("liquidacion_marca")
@@ -73,6 +76,17 @@ export default async function ReportesPage({ params }: { params: { id: string } 
       .neq("evento_id", params.id)
       .eq("expositores.evento_id", params.id)
       .eq("boletas.estado", "activa"),
+    // Productos propios de Dominga de este espacio, con el costo guardado en cada venta
+    esAdmin
+      ? supabase
+          .from("ventas")
+          .select(
+            "producto_id, descripcion, cantidad, pvp, costo_unitario, boletas!inner(estado), expositores!inner(evento_id, marcas!inner(es_dominga))"
+          )
+          .eq("expositores.evento_id", params.id)
+          .eq("expositores.marcas.es_dominga", true)
+          .eq("boletas.estado", "activa")
+      : Promise.resolve({ data: [] as VentaPropia[] }),
   ]);
 
   const sumaPvp = (rows: { pvp: number }[] | null) =>
@@ -101,7 +115,9 @@ export default async function ReportesPage({ params }: { params: { id: string } 
   const totalDescuentos = bs.reduce((acc, b) => acc + (b.total_descuento ?? 0), 0);
   const totalDominga = liqs.reduce((acc, l) => acc + (l.total_margen_dominga ?? 0), 0);
   const totalGastos = gs.reduce((acc, g) => acc + g.monto, 0);
-  const utilidadNeta = totalDominga - totalGastos;
+  const propios = gananciaPropios((ventasPropias ?? []) as VentaPropia[]);
+  // Lo cobrado por productos propios ya está en los ingresos de Dominga; su costo se resta aquí
+  const utilidadNeta = totalDominga - propios.costo - totalGastos;
 
   const ventasPorMetodo: Record<string, number> = {};
   bs.forEach((b) => {
@@ -133,6 +149,13 @@ export default async function ReportesPage({ params }: { params: { id: string } 
             </>
           )}
         </div>
+
+        {esAdmin && propios.costo > 0 && (
+          <p className="mt-3 text-sm text-ink-muted">
+            &quot;Utilidad neta&quot; = ingresos de Dominga − costo de productos propios vendidos (
+            <strong className="text-ink">{formatMoney(propios.costo)}</strong>) − gastos.
+          </p>
+        )}
 
         {totalDescuentos > 0 && (
           <p className="mt-3 text-sm text-ink-muted">
@@ -168,6 +191,8 @@ export default async function ReportesPage({ params }: { params: { id: string } 
           </div>
         )}
       </section>
+
+      {esAdmin && <GananciaPropios resumen={propios} />}
 
       {esAdmin && (
         <section>

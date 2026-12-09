@@ -19,7 +19,7 @@ export default async function MarcasPage() {
   const [{ data: marcas }, { data: liquidaciones }] = await Promise.all([
     supabase
       .from("marcas")
-      .select("id, nombre, expositores(id, eventos(nombre, tipo, fecha_inicio))")
+      .select("id, nombre, es_dominga, expositores(id, eventos(nombre, tipo, fecha_inicio))")
       .order("nombre"),
     supabase.from("liquidacion_marca").select("expositor_id, total_ventas"),
   ]);
@@ -35,6 +35,7 @@ export default async function MarcasPage() {
     return {
       id: m.id,
       nombre: m.nombre,
+      propia: m.es_dominga,
       espacios: participaciones.map((p) => ({ nombre: p.eventos!.nombre, tipo: p.eventos!.tipo })),
       vendido:
         Math.round(participaciones.reduce((s, p) => s + (vendidoPorExpositor.get(p.id) ?? 0), 0) * 100) / 100,

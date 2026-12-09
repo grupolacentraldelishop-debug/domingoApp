@@ -1,17 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Upload, Search, X } from "lucide-react";
+import { Plus, Upload, Search, X, Sparkles } from "lucide-react";
 import { Tables } from "@/lib/supabase/types";
 import { ProductoCard } from "./ProductoCard";
-import { ProductoFormModal } from "./ProductoFormModal";
+import { ProductoFormModal, type ExpositorInventario } from "./ProductoFormModal";
 import { BulkImportModal } from "./BulkImportModal";
 import { aplicaAProducto, type Promo } from "@/lib/promociones";
 
-type Expositor = Pick<
-  Tables<"expositores">,
-  "id" | "nombre" | "comision_dominga" | "tiene_iva"
->;
+type Expositor = ExpositorInventario;
 type Producto = Tables<"productos">;
 
 interface Props {
@@ -31,7 +28,8 @@ function normalizar(texto: string) {
 export function InventarioClient({ eventoId, expositores, productos, promos }: Props) {
   const [marcaId, setMarcaId] = useState<string>(TODAS);
   const [busqueda, setBusqueda] = useState("");
-  const [addModal, setAddModal] = useState<Expositor | null>(null);
+  // null = cerrado; "propio" = producto propio sin marca elegida
+  const [addModal, setAddModal] = useState<Expositor | "propio" | null>(null);
   const [importModal, setImportModal] = useState(false);
 
   const expositorMap = useMemo(() => new Map(expositores.map((e) => [e.id, e])), [expositores]);
@@ -114,18 +112,26 @@ export function InventarioClient({ eventoId, expositores, productos, promos }: P
           </div>
         </div>
 
-        {marcaActiva && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button className="btn-primary flex-1 sm:flex-none" onClick={() => setAddModal(marcaActiva)}>
-              <Plus size={18} aria-hidden />
-              Agregar
+        <div className="flex flex-wrap gap-2 pt-1">
+          {marcaActiva && (
+            <>
+              <button className="btn-primary flex-1 sm:flex-none" onClick={() => setAddModal(marcaActiva)}>
+                <Plus size={18} aria-hidden />
+                Agregar
+              </button>
+              <button className="btn-secondary flex-1 sm:flex-none" onClick={() => setImportModal(true)}>
+                <Upload size={18} aria-hidden />
+                Importar
+              </button>
+            </>
+          )}
+          {!marcaActiva?.propio && (
+            <button className="btn-secondary flex-1 sm:flex-none" onClick={() => setAddModal("propio")}>
+              <Sparkles size={18} aria-hidden />
+              Producto propio
             </button>
-            <button className="btn-secondary flex-1 sm:flex-none" onClick={() => setImportModal(true)}>
-              <Upload size={18} aria-hidden />
-              Importar
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <p className="text-sm text-ink-muted mb-3" aria-live="polite">
@@ -161,6 +167,9 @@ export function InventarioClient({ eventoId, expositores, productos, promos }: P
                     className="text-sm font-sans font-semibold uppercase tracking-wide text-ink-muted"
                   >
                     {marca.nombre}
+                    {marca.propio && (
+                      <span className="ml-2 normal-case tracking-normal font-medium text-rose-800">· Propios</span>
+                    )}
                   </h2>
                   <button
                     className="btn-secondary px-3"
@@ -189,7 +198,7 @@ export function InventarioClient({ eventoId, expositores, productos, promos }: P
 
       {addModal && (
         <ProductoFormModal
-          expositor={addModal}
+          expositor={addModal === "propio" ? null : addModal}
           eventoId={eventoId}
           onClose={() => setAddModal(null)}
         />

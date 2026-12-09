@@ -7,9 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 import { formatMoney, cn } from "@/lib/utils";
 import { PromoTag } from "@/components/promociones/PromoTag";
 import { describirPromo, describirVigencia, promoVigente, type Promo } from "@/lib/promociones";
+import { margenPropio, textoMargen } from "@/lib/productos-propios";
 
 type Producto = Tables<"productos">;
-type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva">;
+type Expositor = Pick<Tables<"expositores">, "nombre" | "comision_dominga" | "tiene_iva"> & { propio?: boolean };
 
 type VentaProducto = {
   id: string;
@@ -22,6 +23,14 @@ type CambioPrecio = {
   id: string;
   pvp_anterior: number;
   pvp_nuevo: number;
+  cambiado_at: string;
+  profiles: { nombre: string } | null;
+};
+
+type CambioCosto = {
+  id: string;
+  costo_anterior: number | null;
+  costo_nuevo: number | null;
   cambiado_at: string;
   profiles: { nombre: string } | null;
 };
@@ -80,6 +89,9 @@ export function ProductoDetalleModal({
   const [error, setError] = useState<string | null>(null);
   const [cambios, setCambios] = useState<CambioPrecio[] | null>(null);
   const [errorCambios, setErrorCambios] = useState(false);
+  const propio = !!expositor?.propio;
+  const margen = propio ? margenPropio(producto.pvp, producto.costo_unitario) : null;
+  const [costos, setCostos] = useState<CambioCosto[] | null>(null);
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -120,6 +132,23 @@ export function ProductoDetalleModal({
       cancelado = true;
     };
   }, [producto.id]);
+
+  useEffect(() => {
+    if (!propio) return;
+    let cancelado = false;
+    createClient()
+      .from("producto_costos")
+      .select("id, costo_anterior, costo_nuevo, cambiado_at, profiles(nombre)")
+      .eq("producto_id", producto.id)
+      .order("cambiado_at", { ascending: false })
+      .limit(20)
+      .then(({ data }) => {
+        if (!cancelado) setCostos(data ?? []);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [producto.id, propio]);
 
   const disponibles = producto.cantidad - producto.vendidos;
   const precios = ventas ? preciosVendidos(ventas) : [];
@@ -179,7 +208,54 @@ export function ProductoDetalleModal({
             />
           </dl>
 
-          {producto.margen_marca != null && (
+          {propio && (
+            <section aria-labelledby="costo-titulo">
+              <h3 id="costo-titulo" className="text-sm font-sans font-semibold mb-2">
+                Producto propio
+              </h3>
+              <dl className="text-sm space-y-1.5">
+                <div className="flex justify-between">
+                  <dt className="text-ink-muted">Costo unitario</dt>
+                  <dd className="font-medium tabular-nums">
+                    {producto.costo_unitario == null ? "Sin registrar" : formatMoney(producto.costo_unitario)}
+                  </dd>
+                </div>
+                {margen && (
+                  <div className="flex justify-between">
+                    <dt className="text-ink-muted">Ganancia por unidad</dt>
+                    <dd className={cn("font-medium tabular-nums", margen.monto < 0 ? "text-rose-700" : "text-emerald-800")}>
+                      {textoMargen(margen)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {costos !== null && costos.length > 0 && (
+                <>
+                  <h4 className="text-xs font-sans font-semibold text-ink-muted mt-3 mb-1">Cambios de costo</h4>
+                  <ul className="text-sm divide-y divide-line border-y border-line">
+                    {costos.map((c) => (
+                      <li key={c.id} className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 py-2">
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <span className="text-ink-muted line-through">
+                            {c.costo_anterior == null ? "sin costo" : formatMoney(c.costo_anterior)}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-ink-subtle" aria-label="cambió a" />
+                          <span className="font-medium">
+                            {c.costo_nuevo == null ? "sin costo" : formatMoney(c.costo_nuevo)}
+                          </span>
+                        </span>
+                        <span className="text-ink-muted text-right">
+                          {fechaHora(c.cambiado_at)} · {c.profiles?.nombre ?? "—"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
+
+          {!propio && producto.margen_marca != null && (
             <section aria-labelledby="reparto-titulo">
               <h3 id="reparto-titulo" className="text-sm font-sans font-semibold mb-2">
                 Reparto por unidad

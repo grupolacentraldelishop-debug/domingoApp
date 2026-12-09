@@ -7,10 +7,16 @@ import { getPerfil } from "@/lib/perfil";
 import { diaLocal } from "@/lib/caja";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
 import { MarcaAcciones } from "@/components/marcas/MarcaAcciones";
+import { gananciaPropios } from "@/lib/productos-propios";
+import { GananciaPropios } from "@/components/reportes/GananciaPropios";
 
 type Espacio = { id: string; nombre: string; tipo: string; fecha_inicio: string; fecha_fin: string | null };
 type VentaRaw = {
   expositor_id: string;
+  producto_id: string;
+  descripcion: string;
+  cantidad: number;
+  costo_unitario: number | null;
   evento_id: string;
   pvp: number;
   descuento: number;
@@ -54,7 +60,9 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
   const { data: ventasRaw } = ids.length
     ? await supabase
         .from("ventas")
-        .select("expositor_id, evento_id, pvp, descuento, margen_marca, margen_dominga, boletas!inner(fecha, estado)")
+        .select(
+          "expositor_id, evento_id, producto_id, descripcion, cantidad, costo_unitario, pvp, descuento, margen_marca, margen_dominga, boletas!inner(fecha, estado)"
+        )
         .in("expositor_id", ids)
         .eq("boletas.estado", "activa")
     : { data: [] };
@@ -120,7 +128,9 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
           </Link>
           <h1 className="text-2xl break-words">{marca.nombre}</h1>
           <p className="text-sm text-ink-muted mt-0.5">
-            {marca.tiene_iva ? "Factura con IVA 15%" : "Sin IVA"} · {marca.comision_dominga}% de comisión por defecto
+            {marca.es_dominga
+              ? "Productos propios de Dominga: sin comisión ni liquidación"
+              : `${marca.tiene_iva ? "Factura con IVA 15%" : "Sin IVA"} · ${marca.comision_dominga}% de comisión por defecto`}
           </p>
           {contacto.length > 0 && <p className="text-sm mt-1 break-words">{contacto.join(" · ")}</p>}
           {marca.datos_bancarios && (
@@ -148,6 +158,8 @@ export default async function MarcaPage({ params }: { params: { id: string } }) 
             </div>
           </dl>
         </section>
+
+        {marca.es_dominga && <GananciaPropios resumen={gananciaPropios(ventas)} titulo="Ganancia por producto" />}
 
         <section aria-labelledby="espacios-titulo" className="space-y-3">
           <h2 id="espacios-titulo" className="text-lg">
