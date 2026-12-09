@@ -343,33 +343,80 @@ export type Database = {
           },
         ]
       }
-      gastos: {
+      categorias_gasto: {
         Row: {
-          creado_por: string | null
-          concepto: string
+          activa: boolean
           created_at: string
-          evento_id: string
-          fecha: string
           id: string
-          monto: number
+          nombre: string
         }
         Insert: {
-          creado_por?: string | null
-          concepto: string
+          activa?: boolean
           created_at?: string
-          evento_id: string
-          fecha?: string
           id?: string
-          monto: number
+          nombre: string
         }
         Update: {
-          creado_por?: string | null
-          concepto?: string
+          activa?: boolean
           created_at?: string
-          evento_id?: string
-          fecha?: string
           id?: string
+          nombre?: string
+        }
+        Relationships: [
+        ]
+      }
+      gastos: {
+        Row: {
+          archivo: string | null
+          categoria_id: string | null
+          concepto: string
+          creado_por: string | null
+          created_at: string
+          cuota_numero: number | null
+          evento_id: string | null
+          fecha: string
+          gasto_fijo_id: string | null
+          id: string
+          mes: string | null
+          monto: number
+          monto_pagado: number
+          nota: string | null
+          producto_id: string | null
+          saldo: number
+        }
+        Insert: {
+          archivo?: string | null
+          categoria_id?: string | null
+          concepto: string
+          creado_por?: string | null
+          created_at?: string
+          cuota_numero?: number | null
+          evento_id?: string | null
+          fecha?: string
+          gasto_fijo_id?: string | null
+          id?: string
+          mes?: string | null
+          monto: number
+          monto_pagado?: number
+          nota?: string | null
+          producto_id?: string | null
+        }
+        Update: {
+          archivo?: string | null
+          categoria_id?: string | null
+          concepto?: string
+          creado_por?: string | null
+          created_at?: string
+          cuota_numero?: number | null
+          evento_id?: string | null
+          fecha?: string
+          gasto_fijo_id?: string | null
+          id?: string
+          mes?: string | null
           monto?: number
+          monto_pagado?: number
+          nota?: string | null
+          producto_id?: string | null
         }
         Relationships: [
           {
@@ -377,6 +424,115 @@ export type Database = {
             columns: ["evento_id"]
             isOneToOne: false
             referencedRelation: "eventos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gastos_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categorias_gasto"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gastos_producto_id_fkey"
+            columns: ["producto_id"]
+            isOneToOne: false
+            referencedRelation: "productos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gastos_gasto_fijo_id_fkey"
+            columns: ["gasto_fijo_id"]
+            isOneToOne: false
+            referencedRelation: "gastos_fijos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gastos_fijos: {
+        Row: {
+          activo: boolean
+          categoria_id: string | null
+          creado_por: string | null
+          created_at: string
+          cuotas_total: number | null
+          desde_mes: string
+          dia_pago: number
+          id: string
+          monto: number
+          nombre: string
+          notas: string | null
+        }
+        Insert: {
+          activo?: boolean
+          categoria_id?: string | null
+          creado_por?: string | null
+          created_at?: string
+          cuotas_total?: number | null
+          desde_mes: string
+          dia_pago?: number
+          id?: string
+          monto: number
+          nombre: string
+          notas?: string | null
+        }
+        Update: {
+          activo?: boolean
+          categoria_id?: string | null
+          creado_por?: string | null
+          created_at?: string
+          cuotas_total?: number | null
+          desde_mes?: string
+          dia_pago?: number
+          id?: string
+          monto?: number
+          nombre?: string
+          notas?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gastos_fijos_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "categorias_gasto"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gasto_pagos: {
+        Row: {
+          creado_por: string | null
+          created_at: string
+          cuenta: string | null
+          fecha: string
+          gasto_id: string
+          id: string
+          monto: number
+        }
+        Insert: {
+          creado_por?: string | null
+          created_at?: string
+          cuenta?: string | null
+          fecha: string
+          gasto_id: string
+          id?: string
+          monto: number
+        }
+        Update: {
+          creado_por?: string | null
+          created_at?: string
+          cuenta?: string | null
+          fecha?: string
+          gasto_id?: string
+          id?: string
+          monto?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gasto_pagos_gasto_id_fkey"
+            columns: ["gasto_id"]
+            isOneToOne: false
+            referencedRelation: "gastos"
             referencedColumns: ["id"]
           },
         ]
@@ -1263,6 +1419,10 @@ export type Database = {
       anular_pago_marca: {
         Args: { p_pago_id: string; p_motivo: string }
         Returns: undefined
+      }
+      generar_gastos_fijos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       agregar_ajuste: {
         Args: { p_liquidacion_id: string; p_monto: number; p_motivo: string }

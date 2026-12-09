@@ -6,10 +6,12 @@ import { GastosPanel } from "@/components/reportes/GastosPanel";
 import { LiquidacionCard } from "@/components/reportes/LiquidacionCard";
 import { ExportCSV } from "@/components/reportes/ExportCSV";
 import { construirReporteMarca } from "@/lib/reporte-marca";
-import { Tables, Views } from "@/lib/supabase/types";
+import { Views } from "@/lib/supabase/types";
 import { getPerfil } from "@/lib/perfil";
 import { gananciaPropios, type VentaPropia } from "@/lib/productos-propios";
 import { GananciaPropios } from "@/components/reportes/GananciaPropios";
+import { GASTO_SELECT, aVista, type GastoRaw } from "@/components/gastos/mapear";
+import { diaLocal } from "@/lib/caja";
 
 export default async function ReportesPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -27,6 +29,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
     { data: vitrinaVendidaAqui },
     { data: vendidoEnEventos },
     { data: ventasPropias },
+    { data: categorias },
   ] = await Promise.all([
     supabase
       .from("liquidacion_marca")
@@ -36,10 +39,10 @@ export default async function ReportesPage({ params }: { params: { id: string } 
     esAdmin
       ? supabase
           .from("gastos")
-          .select("*")
+          .select(GASTO_SELECT)
           .eq("evento_id", params.id)
           .order("fecha", { ascending: false })
-      : Promise.resolve({ data: [] as Tables<"gastos">[] }),
+      : Promise.resolve({ data: [] }),
     supabase
       .from("boletas")
       .select("id, total_pvp, total_dominga, total_descuento, metodo_pago, fecha")
@@ -89,6 +92,9 @@ export default async function ReportesPage({ params }: { params: { id: string } 
           .eq("expositores.marcas.es_dominga", true)
           .eq("boletas.estado", "activa")
       : Promise.resolve({ data: [] as VentaPropia[] }),
+    esAdmin
+      ? supabase.from("categorias_gasto").select("id, nombre").eq("activa", true).order("nombre")
+      : Promise.resolve({ data: [] }),
   ]);
 
   const sumaPvp = (rows: { pvp: number }[] | null) =>
@@ -110,7 +116,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
     );
 
   const liqs = liquidaciones ?? [];
-  const gs = gastos ?? [];
+  const gs = ((gastos ?? []) as unknown as GastoRaw[]).map(aVista);
   const bs = boletas ?? [];
 
   const totalVentas = bs.reduce((acc, b) => acc + (b.total_pvp ?? 0), 0);
@@ -218,7 +224,12 @@ export default async function ReportesPage({ params }: { params: { id: string } 
         <section>
           <h2 className="text-lg mb-3">Gastos</h2>
           <div className="max-w-lg">
-            <GastosPanel eventoId={params.id} gastos={gs} />
+            <GastosPanel
+              evento={{ id: params.id, nombre: evento?.nombre ?? "" }}
+              gastos={gs}
+              categorias={(categorias ?? []).map((c) => ({ id: c.id, nombre: c.nombre }))}
+              hoy={diaLocal(new Date())}
+            />
           </div>
         </section>
       )}
