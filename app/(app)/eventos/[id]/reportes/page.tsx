@@ -144,7 +144,7 @@ export default async function ReportesPage({ params }: { params: { id: string } 
           href={`/eventos/${params.id}/cortes`}
           className="card flex items-center gap-3 min-h-touch hover:bg-cream-50"
         >
-          <Scissors className="w-5 h-5 text-rose-700 shrink-0" aria-hidden />
+          <Scissors className="w-5 h-5 text-peri-600 shrink-0" aria-hidden />
           <div className="flex-1 min-w-0">
             <p className="font-semibold">Cortes y liquidaciones</p>
             <p className="text-sm text-ink-muted">

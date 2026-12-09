@@ -27,7 +27,7 @@ export default async function VentasAnuladasPage({ params }: { params: { id: str
     <main className="max-w-2xl mx-auto px-4 py-6">
       <Link
         href={`/eventos/${params.id}/ventas`}
-        className="inline-flex items-center gap-1 min-h-touch -ml-1 text-sm font-medium text-rose-700 hover:underline"
+        className="inline-flex items-center gap-1 min-h-touch -ml-1 text-sm font-medium text-peri-700 hover:underline"
       >
         <ChevronLeft className="w-4 h-4" aria-hidden />
         Volver a Ventas

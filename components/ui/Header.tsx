@@ -15,7 +15,7 @@ export async function Header({ rightSlot }: { rightSlot?: React.ReactNode }) {
   const perfil = await getPerfil();
   const esAdmin = perfil?.rol === "admin";
   return (
-    <header className="sticky top-0 z-30 bg-cream-50 border-b border-line">
+    <header className="sticky top-0 z-30 bg-cream-300 border-b border-line">
       <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-2">
         <Link href="/eventos" className="shrink-0 rounded py-2" aria-label="Dominga, ir a espacios de venta">
           <Image

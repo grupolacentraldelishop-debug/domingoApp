@@ -119,7 +119,7 @@ export function ProductoFormModal({ expositor, eventoId, onClose }: Props) {
                   key={op.titulo}
                   className={cn(
                     "flex flex-col justify-center min-h-touch rounded-lg border px-3 py-2 cursor-pointer",
-                    propio === op.valor ? "border-rose-700 bg-rose-50" : "border-line bg-white"
+                    propio === op.valor ? "border-peri-600 bg-peri-50" : "border-line bg-white"
                   )}
                 >
                   <input

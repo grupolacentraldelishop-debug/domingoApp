@@ -201,7 +201,7 @@ function PagoForm({
             onClick={() => setMetodo(m)}
             className={cn(
               "min-h-touch rounded-lg border text-sm font-medium",
-              metodo === m ? "border-rose-700 bg-rose-50 text-rose-800" : "border-line bg-white"
+              metodo === m ? "border-peri-600 bg-peri-50 text-peri-800" : "border-line bg-white"
             )}
           >
             {METODO_PAGO_MARCA[m]}

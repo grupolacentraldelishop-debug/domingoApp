@@ -43,7 +43,7 @@ export default async function AppLayout({
 
 function CuentaPendiente({ email }: { email: string }) {
   return (
-    <main className="min-h-dvh flex items-center justify-center px-5 py-10 bg-cream-50">
+    <main className="min-h-dvh flex items-center justify-center px-5 py-10 bg-cream-100">
       <div className="w-full max-w-sm text-center">
         <Image
           src="/brand/logo-vertical.png"

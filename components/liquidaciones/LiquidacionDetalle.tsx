@@ -168,7 +168,7 @@ export function LiquidacionDetalle({
         {destino && (
           <p className="text-sm">
             Este saldo se sumó a{" "}
-            <Link href={`/liquidaciones/${destino.id}`} className="font-medium text-rose-700 hover:underline">
+            <Link href={`/liquidaciones/${destino.id}`} className="font-medium text-peri-700 hover:underline">
               {destino.periodo}
             </Link>
             .
@@ -209,7 +209,7 @@ export function LiquidacionDetalle({
             {absorbidas.map((a) => (
               <li key={a.id}>
                 Saldo de cortes anteriores incluye{" "}
-                <Link href={`/liquidaciones/${a.id}`} className="text-rose-700 hover:underline">
+                <Link href={`/liquidaciones/${a.id}`} className="text-peri-700 hover:underline">
                   {a.periodo}
                 </Link>{" "}
                 ({formatMoney(a.saldo)})
@@ -610,7 +610,7 @@ function FacturaSection({
             onClick={() => setValores((x) => ({ ...x, estado: op.v }))}
             className={cn(
               "min-h-touch rounded-lg border text-sm font-medium",
-              valores.estado === op.v ? "border-rose-700 bg-rose-50 text-rose-800" : "border-line bg-white"
+              valores.estado === op.v ? "border-peri-600 bg-peri-50 text-peri-800" : "border-line bg-white"
             )}
           >
             {op.t}
@@ -664,7 +664,7 @@ function FacturaSection({
           />
         </label>
         {archivoUrl && (
-          <a href={archivoUrl} target="_blank" rel="noopener" className="text-sm font-medium text-rose-700 hover:underline min-h-touch inline-flex items-center">
+          <a href={archivoUrl} target="_blank" rel="noopener" className="text-sm font-medium text-peri-700 hover:underline min-h-touch inline-flex items-center">
             Ver factura
           </a>
         )}

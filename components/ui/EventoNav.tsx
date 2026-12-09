@@ -22,7 +22,7 @@ export function EventoNav({ eventoId, esAdmin }: { eventoId: string; esAdmin: bo
   const pathname = usePathname();
   const items = ITEMS.filter((i) => esAdmin || !i.soloAdmin);
   return (
-    <nav aria-label="Secciones del evento" className="border-b border-line bg-cream-50 sticky top-14 z-20">
+    <nav aria-label="Secciones del evento" className="border-b border-line bg-cream-200 sticky top-14 z-20">
       <div className={cn("max-w-5xl mx-auto grid", COLS[items.length] ?? "grid-cols-3")}>
         {items.map(({ href, label, icon: Icon }) => {
           const path = `/eventos/${eventoId}/${href}`;
@@ -37,7 +37,7 @@ export function EventoNav({ eventoId, esAdmin }: { eventoId: string; esAdmin: bo
               className={cn(
                 "flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-touch px-1 py-2 text-xs sm:text-sm border-b-2 transition-colors",
                 active
-                  ? "border-rose-700 text-rose-700 font-semibold"
+                  ? "border-peri-600 text-peri-800 font-semibold"
                   : "border-transparent text-ink-muted hover:text-ink"
               )}
             >

@@ -8,7 +8,7 @@ import { rangoFechas } from "@/lib/espacios";
 
 const ESTADO_BADGE: Record<string, string> = {
   planeacion: "bg-cream-200 text-ink-muted",
-  en_curso: "bg-rose-100 text-rose-700",
+  en_curso: "bg-peri-100 text-peri-800",
   cerrado: "bg-line text-ink-muted",
 };
 const ESTADO_LABEL: Record<string, string> = {
@@ -70,7 +70,7 @@ export default async function EventoHome({
           </div>
         </div>
         {evento.tipo === "vitrina" ? (
-          <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">Vitrina</span>
+          <span className="text-xs px-2 py-0.5 rounded-full bg-peri-100 text-peri-800 shrink-0">Vitrina</span>
         ) : (
           <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${ESTADO_BADGE[evento.estado] ?? ""}`}>
             {ESTADO_LABEL[evento.estado] ?? evento.estado}
@@ -94,10 +94,10 @@ export default async function EventoHome({
           <li key={href}>
             <Link
               href={`/eventos/${params.id}/${href}`}
-              className="card flex items-center gap-3 hover:border-rose-300 transition-colors"
+              className="card flex items-center gap-3 hover:border-peri-300 transition-colors"
             >
               <div className="w-10 h-10 rounded bg-cream-100 flex items-center justify-center">
-                <Icon className="w-5 h-5 text-rose-700" aria-hidden />
+                <Icon className="w-5 h-5 text-peri-600" aria-hidden />
               </div>
               <div className="flex-1">
                 <div className="font-medium">{label}</div>

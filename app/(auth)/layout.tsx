@@ -6,7 +6,7 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <main className="min-h-dvh flex items-center justify-center px-5 py-10 bg-cream-50">
+    <main className="min-h-dvh flex items-center justify-center px-5 py-10 bg-cream-100">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <h1 className="sr-only">Dominga Diseño Local</h1>

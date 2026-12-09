@@ -4,7 +4,7 @@
 
 @layer base {
   html, body {
-    @apply bg-cream-50 text-ink antialiased;
+    @apply bg-cream-100 text-ink antialiased;
   }
   body {
     font-family: var(--font-sans), system-ui, sans-serif;
@@ -86,6 +86,6 @@
     @apply flex-1 overflow-y-auto px-5 py-4 bg-white;
   }
   .modal-footer {
-    @apply flex gap-2 justify-end px-5 py-4 border-t border-line bg-cream-50;
+    @apply flex gap-2 justify-end px-5 py-4 border-t border-line bg-cream-100;
   }
 }

@@ -166,7 +166,7 @@ export default async function CajaPage({
                       className={cn(
                         "inline-flex items-center gap-1.5 min-h-touch px-3 rounded-full border text-sm whitespace-nowrap transition-colors",
                         activo
-                          ? "border-rose-700 bg-rose-700 text-white"
+                          ? "border-peri-700 bg-peri-700 text-white"
                           : "border-line-strong bg-surface text-ink hover:bg-cream-50"
                       )}
                     >

@@ -81,7 +81,7 @@ export default async function RegistroTecnicoPage() {
                 <p className="break-words">{r.mensaje}</p>
                 {r.detalle != null && (
                   <details>
-                    <summary className="cursor-pointer min-h-touch flex items-center text-rose-700 font-medium">
+                    <summary className="cursor-pointer min-h-touch flex items-center text-peri-700 font-medium">
                       Detalle técnico
                     </summary>
                     <pre className="mt-1 max-h-60 overflow-auto rounded bg-cream-100 p-2 text-xs whitespace-pre-wrap break-all">

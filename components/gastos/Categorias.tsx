@@ -72,7 +72,7 @@ export function Categorias({ categorias }: { categorias: { id: string; nombre: s
                     <Pencil size={16} />
                   </button>
                   <button
-                    className="text-xs font-medium text-rose-700 min-h-touch px-2"
+                    className="text-xs font-medium text-peri-700 min-h-touch px-2"
                     disabled={ocupado}
                     onClick={() => correr(() => actualizarCategoria(c.id, { activa: !c.activa }))}
                   >

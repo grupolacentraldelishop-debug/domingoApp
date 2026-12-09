@@ -36,7 +36,7 @@ export default async function EquipoPage() {
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
           <h1 className="text-2xl">Equipo</h1>
-          <Link href="/equipo/registro" className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-rose-700 hover:underline">
+          <Link href="/equipo/registro" className="inline-flex items-center gap-1.5 min-h-touch text-sm font-medium text-peri-700 hover:underline">
             <ScrollText className="w-4 h-4" aria-hidden />
             Registro técnico
           </Link>

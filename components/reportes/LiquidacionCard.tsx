@@ -24,7 +24,7 @@ export function LiquidacionCard({
           <span
             className={cn(
               "text-xs px-2 py-0.5 rounded-full font-medium",
-              liq.tiene_iva ? "bg-rose-100 text-rose-700" : "bg-cream-200 text-ink-muted"
+              liq.tiene_iva ? "bg-peri-100 text-peri-800" : "bg-cream-200 text-ink-muted"
             )}
           >
             {liq.tiene_iva ? "Con IVA 15%" : "Sin IVA"} · {liq.comision_dominga}% comisión

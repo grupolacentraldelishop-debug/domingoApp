@@ -160,7 +160,7 @@ export function GastoForm({ categorias, hoy, eventoFijo, eventos = [], productos
               onClick={() => setPagado(op.v)}
               className={cn(
                 "min-h-touch rounded-lg border text-sm font-medium",
-                pagado === op.v ? "border-rose-700 bg-rose-50 text-rose-800" : "border-line bg-white"
+                pagado === op.v ? "border-peri-600 bg-peri-50 text-peri-800" : "border-line bg-white"
               )}
             >
               {op.t}
@@ -178,7 +178,7 @@ export function GastoForm({ categorias, hoy, eventoFijo, eventos = [], productos
                 onClick={() => setCuenta(c)}
                 className={cn(
                   "min-h-touch rounded-lg border text-sm",
-                  cuenta === c ? "border-rose-700 bg-rose-50 text-rose-800 font-medium" : "border-line bg-white"
+                  cuenta === c ? "border-peri-600 bg-peri-50 text-peri-800 font-medium" : "border-line bg-white"
                 )}
               >
                 Salió de {CUENTAS[c]?.toLowerCase()}
